@@ -62,6 +62,13 @@ What personal data the site collects, where it goes, and how long it stays, take
 - **Emails:** an order confirmation through Resend (the items and total).
 - **Account deletion:** unpaid orders end; paid orders stay as financial records under "Deleted user". The data download includes all orders.
 
+## 3e. Emails waiting to be sent (`email_outbox`; milestone 13, [ADR 0023](decisions/0023-email-outbox-in-postgres.md))
+
+- **What's kept:** each status email (commissions, shop orders, shipping) and each alert to the owner is saved before it's sent: the recipient's address, the subject and text, and the account it's for. That way an email survives an outage and is retried.
+- **How long:** deleted 30 days after it was sent or given up on (a daily cleanup). Deleting an account deletes that person's emails at once, sent or not.
+- **Commission emails** (milestone 13): the client is emailed through Resend when their quote is ready, their deposit arrives, work starts, the final payment is due, it's paid, and if it's canceled or refunded. The owner is emailed about new requests, revisions asked for, cancellations, and payments, with the client's name.
+- Sign-up and login codes aren't kept here; they're sent at once.
+
 ## 4. Payments (`payments`, `processed_webhook_events`)
 
 - **Card details never reach the site.** Clients pay on Stripe's hosted Checkout page.
@@ -91,7 +98,7 @@ What personal data the site collects, where it goes, and how long it stays, take
 | Neon | Production database | Everything in sections 1 to 4 | AWS US West (Oregon) |
 | Stripe | Payments for commissions and shop orders | Email, amounts, shop items (names, prices, quantities), card details (entered on Stripe's page) | Stripe's infrastructure |
 | Google | "Continue with Google" | That the person is signing in to this app | Google's infrastructure |
-| Resend | Account, shipping, and order emails (once configured) | Email address and the code; for shipping, the tracking number and links; for orders, the items and total | Resend's infrastructure |
+| Resend | Account, commission, shipping, and order emails (once configured) | Email address and the code; for commissions, the status, amounts, and a link; for shipping, the tracking number and links; for orders, the items and total | Resend's infrastructure |
 | Cloudflare R2 | Storing commission files and shop photos | Reference photos (metadata removed), previews, final files, product photos (metadata removed) | Cloudflare, Eastern North America (location hint ENAM) |
 | Shippo | Shipping physical commissions and shop orders (once configured) | The shipping address, the package's weight and size, the label, and its tracking | Shippo's infrastructure (a US company) |
 | USPS | Delivering physical commissions and shop orders (labels bought through Shippo) | The shipping address, and the sender's name, address, email, and phone | United States |

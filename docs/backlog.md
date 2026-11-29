@@ -6,6 +6,7 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
 
 - **Messaging** (6.7): a message thread per commission. The `messages` table is created in milestone 2; its endpoints come later.
 - **Email notifications** (6.7): commission status emails come in milestone 13, through an outbox in Postgres ([ADR 0023](decisions/0023-email-outbox-in-postgres.md)). Later (13b): payment reminders and a reminder before a quote expires, once the owner sets the days; emails for new messages; the donation amount in order confirmations.
+- **Email follow-ups** (ADR 0023): the commission emails' wording (`server/src/modules/commissions/commissions.emails.ts`; held back in production until written); an admin page listing emails that failed; the privacy policy's line that Resend sends commission emails.
 - **Background jobs**: no longer BullMQ on Redis (production has no Redis; ADR 0023). Emails use the Postgres outbox, and the scheduled sweeps stay timers in the web server.
 - **Slots and waitlist** (6.6): a maximum number of active commissions per period, with automatic promotion from the waitlist.
 - **Shipping, later** (7, ADRs 0017 and 0018): insurance for originals, signature on delivery, a saved address book (the cart fills in the last order's address since 12c), international shipping.

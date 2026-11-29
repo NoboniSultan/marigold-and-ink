@@ -3,6 +3,30 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [0.18.0] - 2026-11-29 (Milestone 13: commission emails, through an outbox)
+
+### Added
+
+- **An email outbox in Postgres** ([ADR 0023](docs/decisions/0023-email-outbox-in-postgres.md)):
+  - Each email is saved in the same transaction as the change it reports, so it can't be lost or sent for a change that rolled back.
+  - It's sent once the change commits. A failure is retried after 1 minute, 5 minutes, 30 minutes, 2 hours, then 12 hours, and given up on (logged) after 6 tries.
+  - A one-minute timer sends whatever is due, and a daily cleanup deletes emails 30 days after they're sent or given up on.
+  - Deleting an account deletes the person's emails.
+  - Redis isn't needed (production has none).
+- **Commission emails:**
+  - **To the client:** the quote (with the total and deposit), the deposit received, work started, the final payment due (with the balance), paid in full ("it will ship soon", or "your files are ready"), canceled by the owner, and refunded. The client wording is a `PLACEHOLDER` and isn't sent in production until written.
+  - **To the owner:** new requests (with the details), revisions asked for (with the client's note), cancellations by the client, and payments received, each with a link to the admin page.
+  - Shipped and delivered commissions use the owner's shipping wording, and are now also sent when the owner marks them by hand.
+
+### Changed
+
+- The shipping, order confirmation, and delivery-problem emails go through the outbox too, queued in their change's transaction. Sign-up and login codes are still sent at once.
+- In production, an email whose wording is a placeholder is held back in one place, the outbox.
+
+### Notes
+
+- The privacy inventory lists the outbox. The privacy policy needs a line saying that Resend also sends commission emails; that's the owner's wording (see the backlog).
+
 ## [0.17.0] - 2026-11-27 (Milestone 12d: trees for shop orders, and getting ready to open)
 
 ### Added
