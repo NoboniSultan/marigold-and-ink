@@ -5,8 +5,8 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
 ## Deferred features
 
 - **Messaging** (6.7): a message thread per commission. The `messages` table is created in milestone 2; its endpoints come later.
-- **Email notifications** (6.7): new messages, payment reminders, status changes, shipping updates, and the donation amount in order confirmations.
-- **Background jobs**: BullMQ on Redis for email and scheduled tasks.
+- **Email notifications** (6.7): commission status emails come in milestone 13, through an outbox in Postgres ([ADR 0023](decisions/0023-email-outbox-in-postgres.md)). Later (13b): payment reminders and a reminder before a quote expires, once the owner sets the days; emails for new messages; the donation amount in order confirmations.
+- **Background jobs**: no longer BullMQ on Redis (production has no Redis; ADR 0023). Emails use the Postgres outbox, and the scheduled sweeps stay timers in the web server.
 - **Slots and waitlist** (6.6): a maximum number of active commissions per period, with automatic promotion from the waitlist.
 - **Shipping, later** (7, ADRs 0017 and 0018): insurance for originals, signature on delivery, a saved address book (the cart fills in the last order's address since 12c), international shipping.
 - **Label follow-ups** (ADR 0018):
@@ -41,7 +41,7 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
   - **Donations:** 25% of each commission's full price, as trees through Digital Humani (One Tree Planted project), requested automatically once a commission is fully paid; built in milestone 8 (ADR 0013).
 - **Artwork alt text and titles:** the 30 pieces published in milestone 7d use their title as alt text, which tells a screen-reader user little. Ask the owner for a one-line description of each, and for better titles where the file name shows (Clay 2, Portrait Example, Sketch 1).
 
-- **Make `REDIS_URL` required** once a feature (BullMQ jobs) depends on Redis. It is validated but optional for now.
+- **Make `REDIS_URL` required** only if a feature ever depends on Redis. Background work uses Postgres instead (ADR 0023).
 - **Shared rate-limit store**: login and registration counters are in memory, per instance, and reset on restart. Move them to Redis if the API ever runs on more than one instance.
 - **"Log out everywhere"**: `authRepository.deleteSessionsForUser` already revokes a user's sessions by matching the JSON `userId` (used when Google takes over an unverified account). If it becomes frequent, add an indexed `user_id` column to `sessions`.
 - **Connect Google from account settings**: let a logged-in user link Google deliberately (today linking happens by matching verified email at sign-in).

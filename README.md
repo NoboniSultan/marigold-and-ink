@@ -389,6 +389,7 @@ Architecture Decision Records live in [docs/decisions/](docs/decisions/):
 - [0020: Shop cart and checkout](docs/decisions/0020-shop-cart-and-checkout.md)
 - [0021: Shipping for shop orders](docs/decisions/0021-shop-shipping.md)
 - [0022: Trees for shop orders](docs/decisions/0022-trees-for-shop-orders.md)
+- [0023: Emails through an outbox in Postgres](docs/decisions/0023-email-outbox-in-postgres.md)
 
 ## Roadmap
 
