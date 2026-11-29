@@ -1,4 +1,5 @@
 import * as quotesService from './quotes.service.js';
+import { sendQueuedEmails } from '../../lib/sendQueuedEmails.ts';
 
 export async function generate(req, res) {
   const quote = await quotesService.generateQuote(req.validated.params.id);
@@ -17,5 +18,6 @@ export async function adjust(req, res) {
 
 export async function send(req, res) {
   const result = await quotesService.sendQuote(req.validated.params.id, req.user);
+  await sendQueuedEmails(req); // "your quote is ready"
   res.json({ data: result });
 }

@@ -9,6 +9,7 @@ import type {
   ShippingResponse,
 } from '@shared/types/shipping.ts';
 import type { AppAdapters } from '../../adapters/index.ts';
+import { sendQueuedEmails } from '../../lib/sendQueuedEmails.ts';
 import type { GivingSetup } from '../giving/giving.service.ts';
 import * as shippingService from './shipping.service.ts';
 import * as labelsService from './shipping.labels.service.ts';
@@ -19,15 +20,11 @@ type User = { id: number; role: 'client' | 'admin' };
 const shipping = (req: Request) => ({
   shipping: (req.app.locals.adapters as AppAdapters).shipping,
 });
-const shippingAndEmail = (req: Request) => {
-  const adapters = req.app.locals.adapters as AppAdapters;
-  // Giving too: tracking can deliver a shop order, which records its trees (ADR 0022).
-  return {
-    shipping: adapters.shipping,
-    email: adapters.email,
-    giving: req.app.locals.giving as GivingSetup,
-  };
-};
+/** Tracking can deliver a shop order, which records its trees (ADR 0022). */
+const shippingAndGiving = (req: Request) => ({
+  shipping: (req.app.locals.adapters as AppAdapters).shipping,
+  giving: req.app.locals.giving as GivingSetup,
+});
 const commissionId = (req: Request) => (req.validated.params as { id: number }).id;
 /** Label and tracking actions on these routes are for the commission in the URL. */
 const owner = (req: Request) => ({ kind: 'commission' as const, id: commissionId(req) });
@@ -118,7 +115,8 @@ export async function voidLabel(req: Request, res: Response) {
 }
 
 export async function refreshTracking(req: Request, res: Response) {
-  await trackingService.refreshOwner(owner(req), shippingAndEmail(req));
+  await trackingService.refreshOwner(owner(req), shippingAndGiving(req));
+  await sendQueuedEmails(req);
   await sendShipping(req, res);
 }
 
@@ -126,7 +124,8 @@ export async function refreshTracking(req: Request, res: Response) {
 export async function webhook(req: Request, res: Response) {
   const result = await trackingService.handleWebhook(
     req.validated.body as { event: string; data?: { tracking_number?: string } | null },
-    shippingAndEmail(req),
+    shippingAndGiving(req),
   );
+  await sendQueuedEmails(req);
   res.json({ data: result } satisfies ApiResponse<{ handled: boolean }>);
 }

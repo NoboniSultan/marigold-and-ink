@@ -372,6 +372,29 @@ describe('DELETE /api/v1/users/me', () => {
     expect(res.status).toBe(401);
   });
 
+  // Milestone 13 (ADR 0023): the outbox keeps no copy of a deleted account's emails.
+  it("deletes the person's emails from the outbox, keeping the owner's alerts", async () => {
+    const { agent, user } = await loggedInAgent(app);
+    const owner = await createUser({ role: 'admin' });
+    const insertEmail = (userId: number, to: string) =>
+      pool.query(
+        `INSERT INTO email_outbox (kind, user_id, recipient, subject, text_body, html_body)
+         VALUES ('test.email', $1, $2, 'Subject', 'Text', '<p>Text</p>')`,
+        [userId, to],
+      );
+    await insertEmail(user.id, user.email);
+    await insertEmail(owner.id, owner.email);
+
+    const res = await agent
+      .delete(ME)
+      .set('Origin', TRUSTED_ORIGIN)
+      .send({ password: TEST_PASSWORD });
+
+    expect(res.status).toBe(204);
+    const { rows } = await pool.query('SELECT user_id FROM email_outbox');
+    expect(rows).toEqual([{ user_id: owner.id }]);
+  });
+
   it('hides deleted accounts from the admin user list and lookups', async () => {
     const { agent: client, user } = await loggedInAgent(app);
     await client.delete(ME).set('Origin', TRUSTED_ORIGIN).send({ password: TEST_PASSWORD });

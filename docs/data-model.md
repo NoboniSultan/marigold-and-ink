@@ -525,6 +525,22 @@ Files are used from milestone 10 ([ADR 0016](decisions/0016-commission-files-on-
 
 **Tree donations** ([ADR 0013](decisions/0013-giving-through-digital-humani.md)): the final payment records one, `pending`. `request_attempted_at` is stamped and committed before calling Digital Humani, so a lost answer is detected: the retry asks Digital Humani how many trees it already has under the commission's reference and plants only what's missing, never twice. Once accepted, the row is `owed` (the planting partner will invoice the owner) with `requested_at`, and `tree_request_id` when a new request was made. The refund flow never refunds a commission's tree money. From milestone 12d a shop order records its trees when it's delivered (on its items, not shipping), under the reference `order-<id>`, and a later refund gives back everything else.
 
+### email_outbox
+
+Milestone 13 ([ADR 0023](decisions/0023-email-outbox-in-postgres.md)): emails waiting to be sent, or recently sent. Each row is written in the transaction of the change it reports. The sender claims due rows (`FOR UPDATE SKIP LOCKED`, reserving them for 5 minutes), retries a failure after 1 min, 5 min, 30 min, 2 h, then 12 h, and gives up (`failed`) after 6 attempts. Sent and failed rows are deleted after 30 days.
+
+| Name | Type | Why |
+| --- | --- | --- |
+| `email_outbox.user_id` | FK, `ON DELETE CASCADE` | The account it's for (null: an address only). Account deletion deletes these rows itself (accounts are anonymized, not deleted). |
+| `email_outbox_kind_check` | CHECK | A dotted lowercase name such as `commission.quoted`, at most 60 characters. |
+| `email_outbox_status_check` | CHECK | `pending`, `sent`, or `failed`. |
+| `email_outbox_attempts_check` | CHECK | Attempts never negative. |
+| `email_outbox_sent_check` | CHECK | A sent time exactly when sent. |
+| `email_outbox_text_check` | CHECK | Recipient 3–320 characters, subject 1–300, the last error at most 500. |
+| `email_outbox_due_idx` | Partial index `(next_attempt_at) WHERE status = 'pending'` | The sender's question: what's due now? |
+| `email_outbox_user_id_idx` | Index | Account deletion finds a person's emails. |
+| `email_outbox_set_updated_at` | Trigger | `updated_at` on every change. |
+
 ### sessions
 
 Server-side login sessions (milestone 3, [ADR 0004](decisions/0004-server-sessions-in-postgres.md)). The browser holds only the signed `sid` in an `httpOnly` cookie.

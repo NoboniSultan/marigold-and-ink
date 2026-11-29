@@ -10,6 +10,7 @@ import { BusinessRuleError, NotFoundError } from '../../errors/index.js';
 import { assertCanAccessOwnedResource } from '../../lib/authorization.js';
 import { toLimitOffset, toPageMeta } from '../../lib/pagination.js';
 import { config } from '../../config/env.js';
+import { queueCommissionEmails } from './commissions.notifications.ts';
 
 function notFound() {
   return new NotFoundError('Commission not found', { code: 'COMMISSION_NOT_FOUND' });
@@ -38,6 +39,11 @@ export async function createCommission(user, input) {
         actorUserId: user.id,
         reason: 'Commission requested',
       },
+      client,
+    );
+    // The owner hears about the new request once this commits (milestone 13).
+    await queueCommissionEmails(
+      { commission, from: null, to: commission.status, actor: 'client' },
       client,
     );
     return commission;
@@ -152,8 +158,9 @@ export async function closeForDeletedClient(clientId, { client }) {
  *   1. lock the commission row (concurrent changes queue instead of racing),
  *   2. check the state machine (who, from where, guards),
  *   3. update the commission (status, effects, and any `extraChanges`),
- *   4. append the commission_events row.
- * If any step fails, everything rolls back: status and history never disagree.
+ *   4. append the commission_events row,
+ *   5. queue the emails this change sends (milestone 13), sent once it commits.
+ * If any step fails, everything rolls back: status, history, and emails never disagree.
  *
  * Pass `client` to join a transaction the caller already opened (the quote flow and
  * the Stripe webhook do this so their own writes commit or roll back together with it).
@@ -194,6 +201,10 @@ export async function applyTransition(
         reason,
         metadata,
       },
+      tx,
+    );
+    await queueCommissionEmails(
+      { commission: updated, from: commission.status, to: toStatus, actor: actor.type, reason },
       tx,
     );
     return updated;

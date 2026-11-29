@@ -18,14 +18,12 @@ import { createDefaultAdapters } from './adapters/index.ts';
 import { stripeWebhook } from './modules/payments/payments.controller.ts';
 import { expireOpenCheckouts } from './modules/payments/payments.service.ts';
 import { requestPendingTrees } from './modules/giving/giving.service.ts';
+import { purgeOldEmails, sendDueEmails } from './modules/notifications/notifications.service.ts';
 import { purgeExpiredFiles } from './modules/files/files.service.ts';
 import { shippoWebhookRouter } from './modules/shipping/shipping.routes.ts';
 import { shopPhotosRouter } from './modules/shop/shop.routes.ts';
 import { releaseExpiredOrders } from './modules/orders/orders.service.ts';
-import {
-  notifyStatusChange,
-  refreshAllTracking,
-} from './modules/shipping/shipping.tracking.service.ts';
+import { refreshAllTracking } from './modules/shipping/shipping.tracking.service.ts';
 
 const MEDIA_COLLECTIONS = ['artworks', 'about'];
 
@@ -71,27 +69,34 @@ export function createApp({
     donationPercent,
     requestTrees: app.locals.requestPendingTrees,
   });
+  // Sends the emails that are due from the outbox (ADR 0023). Controllers call it after a
+  // change that queued emails has committed; server.js also runs it every minute (retries).
+  // Never throws.
+  app.locals.sendEmails = () => sendDueEmails(adapters.email);
+  // Deletes emails sent or given up on 30 days ago; server.js runs it daily.
+  app.locals.purgeOldEmails = () => purgeOldEmails();
   // Deletes files whose keeping period is over (ADR 0016); server.js runs it daily.
   app.locals.purgeExpiredFiles = () => purgeExpiredFiles(adapters.storage);
   // Checks every package still on its way, and pending label refunds (milestone 11b);
   // server.js runs it at startup and daily, as a backup to Shippo's tracking webhook.
   app.locals.refreshTracking = () =>
-    refreshAllTracking({
-      shipping: adapters.shipping,
-      email: adapters.email,
-      giving: app.locals.giving,
-    });
+    refreshAllTracking({ shipping: adapters.shipping, giving: app.locals.giving }).then(
+      async (result) => {
+        await app.locals.sendEmails();
+        return result;
+      },
+    );
   // Settles shop orders whose Stripe page closed without a webhook reaching us (asks Stripe);
   // server.js runs it at startup and every few minutes. Never throws.
   app.locals.releaseExpiredOrders = () =>
-    releaseExpiredOrders({ gateway: adapters.payments, email: adapters.email });
+    releaseExpiredOrders({ gateway: adapters.payments }).then(async (result) => {
+      await app.locals.sendEmails(); // confirmations of orders it found paid
+      return result;
+    });
   app.locals.onCommissionStatusChange = async (commission) => {
     if (commission.status === 'canceled') {
       await expireOpenCheckouts(commission.id, adapters.payments);
     }
-    // The owner marked a package shipped or delivered by hand: the client hears about it as
-    // they would from tracking.
-    await notifyStatusChange(commission, adapters.email);
   };
 
   // Behind Render's proxy, trust X-Forwarded-For/-Proto from that many hops, so req.ip

@@ -85,6 +85,12 @@ export default defineConfig({
       thresholds: {
         lines: 90,
         branches: 85,
+        'src/modules/commissions/commissions.emailRules.ts': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
         'src/modules/commissions/commissions.stateMachine.ts': {
           statements: 100,
           branches: 100,
@@ -112,6 +118,13 @@ export default defineConfig({
         },
         // Giving: the tree arithmetic, the ledger, and the Digital Humani adapter (ADR 0013).
         'src/modules/giving/giving.{calculator,service,repository}.ts': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
+        // The email outbox: its retry rules and sender (ADR 0023).
+        'src/modules/notifications/notifications.{rules,service}.ts': {
           statements: 100,
           branches: 100,
           functions: 100,

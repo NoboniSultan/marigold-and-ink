@@ -3,6 +3,7 @@ import * as accountService from '../auth/auth.account.service.ts';
 import * as ordersService from '../orders/orders.service.ts';
 import * as filesService from '../files/files.service.ts';
 import { logger } from '../../lib/logger.js';
+import { sendQueuedEmails } from '../../lib/sendQueuedEmails.ts';
 import {
   SESSION_COOKIE_NAME,
   sessionCookieOptions,
@@ -76,6 +77,7 @@ export async function deleteMe(req, res) {
       logger.warn({ err, commissionId: commission.id }, 'after-status-change step failed');
     }
   }
+  await sendQueuedEmails(req); // the owner hears about requests canceled with the account
   await destroySession(req);
   const { maxAge: _maxAge, ...clearOptions } = sessionCookieOptions;
   res.clearCookie(SESSION_COOKIE_NAME, clearOptions);

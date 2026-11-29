@@ -1549,3 +1549,68 @@ describe('donations', () => {
     );
   });
 });
+
+describe('email_outbox', () => {
+  // Milestone 13 (ADR 0023): emails waiting to be sent, or recently sent.
+  const insertEmail = (overrides = {}) => {
+    const row = {
+      kind: 'commission.quoted',
+      recipient: 'ana@example.com',
+      subject: 'Your quote',
+      text_body: 'Text',
+      html_body: '<p>Text</p>',
+      ...overrides,
+    };
+    const keys = Object.keys(row);
+    const values = keys.map((_, i) => `$${i + 1}`).join(', ');
+    return pool.query(
+      `INSERT INTO email_outbox (${keys.join(', ')}) VALUES (${values}) RETURNING *`,
+      Object.values(row),
+    );
+  };
+
+  it('accepts a pending email, and a sent one with its time', async () => {
+    await expect(insertEmail()).resolves.toBeDefined();
+    await expect(insertEmail({ status: 'sent', sent_at: new Date() })).resolves.toBeDefined();
+  });
+
+  it('rejects a badly formed kind, an unknown status, and negative attempts', async () => {
+    await expectViolation(
+      insertEmail({ kind: 'Quote Sent' }),
+      CHECK_VIOLATION,
+      'email_outbox_kind_check',
+    );
+    await expectViolation(
+      insertEmail({ status: 'lost' }),
+      CHECK_VIOLATION,
+      'email_outbox_status_check',
+    );
+    await expectViolation(
+      insertEmail({ attempts: -1 }),
+      CHECK_VIOLATION,
+      'email_outbox_attempts_check',
+    );
+  });
+
+  it('has a sent time exactly when sent', async () => {
+    await expectViolation(
+      insertEmail({ status: 'sent' }),
+      CHECK_VIOLATION,
+      'email_outbox_sent_check',
+    );
+    await expectViolation(
+      insertEmail({ sent_at: new Date() }),
+      CHECK_VIOLATION,
+      'email_outbox_sent_check',
+    );
+  });
+
+  it('rejects an empty subject or an oversized error', async () => {
+    await expectViolation(insertEmail({ subject: '' }), CHECK_VIOLATION, 'email_outbox_text_check');
+    await expectViolation(
+      insertEmail({ last_error: 'x'.repeat(501) }),
+      CHECK_VIOLATION,
+      'email_outbox_text_check',
+    );
+  });
+});

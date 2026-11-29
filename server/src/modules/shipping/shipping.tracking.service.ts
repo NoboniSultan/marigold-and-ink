@@ -6,10 +6,12 @@
  *
  * From the answer: the scans are saved, the commission moves to shipped at the carrier's
  * first scan and to delivered on delivery (as the system), the client is emailed for each,
- * and the owner is emailed once if the package is returned or can't be delivered.
+ * and the owner is emailed once if the package is returned or can't be delivered. The
+ * emails are queued in the same transaction (milestone 13, ADR 0023).
  */
 import { timingSafeEqual, createHash } from 'node:crypto';
-import type { EmailMessage, EmailSender } from '../../adapters/email.ts';
+import type { PoolClient } from 'pg';
+import type { EmailMessage } from '../../adapters/email.ts';
 import { ShippingProviderError, type ShippingSetup } from '../../adapters/shippo.ts';
 import { config } from '../../config/env.js';
 import { withTransaction } from '../../db/transaction.ts';
@@ -18,44 +20,27 @@ import { logger } from '../../lib/logger.js';
 import * as shippingRepository from './shipping.repository.ts';
 import { ownerHandler, type OwnerRef } from './shipping.owners.ts';
 import type { GivingSetup } from '../giving/giving.service.ts';
+import * as notificationsService from '../notifications/notifications.service.ts';
 import * as usersService from '../users/users.service.ts';
 import * as labelsRepository from './shipping.labels.repository.ts';
 import type { LabelRecord } from './shipping.labels.repository.ts';
 import {
   deliveredEmail,
   deliveryProblemEmail,
-  hasPlaceholder,
   shippedEmail,
   type PackageFacts,
 } from './shipping.emails.ts';
 import {
   TRACKED_STATUSES,
   isDeliveryProblem,
-  ships,
   trackingCarrier,
   trackingMoves,
 } from './shipping.rules.ts';
 import { requireShipping, viaProvider, type Setup } from './shipping.guards.ts';
 
-type Email = EmailSender | null | undefined;
-
-// --- Emails (sent after the change is saved; a failure is logged, never thrown) ---
+// --- Emails (queued in the change's transaction, sent once it commits: ADR 0023) ---
 
 const siteUrl = () => config.publicUrl ?? '';
-
-async function sendSafely(email: Email, message: EmailMessage, context: Record<string, unknown>) {
-  if (!email) return;
-  // The owner's wording isn't written yet: never send placeholder text to a real person.
-  if (config.nodeEnv === 'production' && hasPlaceholder(message)) {
-    logger.warn(context, 'shipping email not sent: its wording is still a placeholder');
-    return;
-  }
-  try {
-    await email.send(message);
-  } catch (err) {
-    logger.error({ err, ...context }, 'shipping email failed');
-  }
-}
 
 function factsFor(label: LabelRecord | null, pageUrl: string): PackageFacts | null {
   if (!label) return null;
@@ -76,66 +61,50 @@ function ownerOf(label: LabelRecord): OwnerRef {
 }
 
 /**
- * Emails a client that their package shipped or was delivered, with its tracking when the
- * shipment has a label (milestone 12c: commissions and shop orders alike).
+ * The email telling a client their package shipped or was delivered, with its tracking when
+ * the shipment has a label in use (commissions and shop orders alike).
  */
-export async function sendPackageEmail(
+export async function packageEmail(
   {
-    clientId,
+    to,
     status,
     shipmentId,
     pageUrl,
-    context,
-  }: {
-    clientId: number;
-    status: 'shipped' | 'delivered';
-    shipmentId: number | null;
-    pageUrl: string;
-    context: Record<string, unknown>;
-  },
-  email: Email,
-): Promise<void> {
-  if (!email) return;
-  const client = await usersService.findById(clientId);
-  if (!client) return; // the account was deleted
-  const labels = shipmentId ? await labelsRepository.listForShipment(shipmentId) : [];
+  }: { to: string; status: 'shipped' | 'delivered'; shipmentId: number | null; pageUrl: string },
+  client?: PoolClient,
+): Promise<EmailMessage> {
+  const labels = shipmentId ? await labelsRepository.listForShipment(shipmentId, client) : [];
   const facts = factsFor(labels.find((l) => l.voidedAt === null) ?? null, pageUrl);
-  const message =
-    status === 'shipped'
-      ? shippedEmail(client.email, facts, pageUrl)
-      : deliveredEmail(client.email, facts, pageUrl);
-  await sendSafely(email, message, { ...context, status });
+  return status === 'shipped'
+    ? shippedEmail(to, facts, pageUrl)
+    : deliveredEmail(to, facts, pageUrl);
 }
 
-/**
- * Emails the client that their package shipped or was delivered. Runs after any such
- * change: from tracking, or the owner marking it by hand (then there may be no label).
- */
-export async function notifyStatusChange(
-  commission: { id: number; status: string; clientId: number; fulfillmentType: string },
-  email: Email,
-): Promise<void> {
-  if (!email || !ships(commission.fulfillmentType)) return;
-  if (commission.status !== 'shipped' && commission.status !== 'delivered') return;
-  const shipment = await shippingRepository.findByCommission(commission.id);
-  await sendPackageEmail(
+/** A physical commission's shipped or delivered email (commissions.notifications.ts). */
+export async function commissionPackageEmail(
+  commission: { id: number },
+  status: 'shipped' | 'delivered',
+  to: string,
+  client: PoolClient,
+): Promise<EmailMessage> {
+  const shipment = await shippingRepository.findByCommission(commission.id, client);
+  return packageEmail(
     {
-      clientId: commission.clientId,
-      status: commission.status,
+      to,
+      status,
       shipmentId: shipment?.id ?? null,
       pageUrl: `${siteUrl()}/commissions/${commission.id}`,
-      context: { commissionId: commission.id },
     },
-    email,
+    client,
   );
 }
 
-async function notifyProblem(label: LabelRecord, email: Email) {
+/** The owner hears, once, that a package was returned or can't be delivered. */
+async function queueProblemAlert(label: LabelRecord, client: PoolClient) {
   const owner = ownerOf(label);
-  const admins = await usersService.findAdmins();
-  for (const admin of admins) {
-    await sendSafely(
-      email,
+  for (const admin of await usersService.findAdmins({ client })) {
+    await notificationsService.queueEmail(
+      'shipping.delivery_problem',
       deliveryProblemEmail(admin.email, {
         what: `${owner.kind} #${owner.id}`,
         trackingNumber: label.trackingNumber,
@@ -143,7 +112,7 @@ async function notifyProblem(label: LabelRecord, email: Email) {
         details: label.trackingDetails,
         adminUrl: ownerHandler(owner.kind).adminUrl(owner.id),
       }),
-      { owner, alert: 'delivery problem' },
+      { userId: admin.id, client },
     );
   }
 }
@@ -161,7 +130,7 @@ const REASONS = {
  */
 export async function refreshLabel(
   labelId: number,
-  { shipping, email, giving }: { shipping: ShippingSetup; email: Email; giving: GivingSetup },
+  { shipping, giving }: { shipping: ShippingSetup; giving: GivingSetup },
 ): Promise<void> {
   const label = await labelsRepository.findById(labelId);
   if (!label || label.voidedAt) return;
@@ -187,7 +156,7 @@ export async function refreshLabel(
     await labelsRepository.insertEvents(labelId, info.scans, tx);
     await labelsRepository.updateTracking(labelId, info, tx);
 
-    // Emailed about only once this commits: never for a change that then rolls back.
+    // Each move queues its client email here, in this transaction (ADR 0023).
     const moved = trackingMoves(handler.stage(state), info.status);
     for (const toStatus of moved) {
       await handler.move(
@@ -202,13 +171,19 @@ export async function refreshLabel(
         giving,
       );
     }
-    const alert =
-      isDeliveryProblem(info.status) && (await labelsRepository.markProblemNotified(labelId, tx));
-    return { moved, alert };
+    if (
+      isDeliveryProblem(info.status) &&
+      (await labelsRepository.markProblemNotified(labelId, tx))
+    ) {
+      await queueProblemAlert(
+        { ...current, trackingStatus: info.status, trackingDetails: info.details },
+        tx,
+      );
+    }
+    return { moved };
   });
   if (!outcome) return;
 
-  for (const to of outcome.moved) await handler.notify(owner.id, to, email);
   // A delivered shop order recorded its trees in that transaction: request them now.
   if (outcome.moved.includes('delivered') && giving.requestTrees) {
     try {
@@ -216,12 +191,6 @@ export async function refreshLabel(
     } catch (err) {
       logger.error({ err, labelId }, 'tree request after delivery failed');
     }
-  }
-  if (outcome.alert) {
-    await notifyProblem(
-      { ...label, trackingStatus: info.status, trackingDetails: info.details },
-      email,
-    );
   }
 }
 
@@ -251,7 +220,7 @@ export function checkWebhookToken(token: string | undefined, shipping: Setup): S
  */
 export async function handleWebhook(
   body: { event: string; data?: { tracking_number?: string } | null },
-  { shipping, email, giving }: { shipping: Setup; email: Email; giving: GivingSetup },
+  { shipping, giving }: { shipping: Setup; giving: GivingSetup },
 ): Promise<{ handled: boolean }> {
   const setup = requireShipping(shipping);
   const trackingNumber = body.data?.tracking_number;
@@ -259,7 +228,7 @@ export async function handleWebhook(
   const labels = await labelsRepository.findActiveByTrackingNumber(trackingNumber);
   for (const label of labels) {
     // A 502 when Shippo can't answer: Shippo then sends the webhook again.
-    await viaProvider(() => refreshLabel(label.id, { shipping: setup, email, giving }));
+    await viaProvider(() => refreshLabel(label.id, { shipping: setup, giving }));
   }
   return { handled: labels.length > 0 };
 }
@@ -272,11 +241,9 @@ export async function handleWebhook(
  */
 export async function refreshAllTracking({
   shipping,
-  email,
   giving,
 }: {
   shipping: Setup;
-  email: Email;
   giving: GivingSetup;
 }): Promise<{ labels: number; refunds: number; failed: number }> {
   const result = { labels: 0, refunds: 0, failed: 0 };
@@ -284,7 +251,7 @@ export async function refreshAllTracking({
   try {
     for (const label of await labelsRepository.findToTrack(TRACKED_STATUSES)) {
       try {
-        await refreshLabel(label.id, { shipping, email, giving });
+        await refreshLabel(label.id, { shipping, giving });
         result.labels += 1;
       } catch (err) {
         result.failed += 1;
@@ -315,7 +282,7 @@ export async function refreshAllTracking({
 /** The owner's "check tracking now": refreshes the label in use right away. */
 export async function refreshOwner(
   owner: OwnerRef,
-  { shipping, email, giving }: { shipping: Setup; email: Email; giving: GivingSetup },
+  { shipping, giving }: { shipping: Setup; giving: GivingSetup },
 ): Promise<void> {
   const setup = requireShipping(shipping);
   const shipment =
@@ -325,5 +292,5 @@ export async function refreshOwner(
   const labels = shipment ? await labelsRepository.listForShipment(shipment.id) : [];
   const label = labels.find((l) => l.voidedAt === null);
   if (!label) throw new NotFoundError('This commission has no label', { code: 'LABEL_NOT_FOUND' });
-  await viaProvider(() => refreshLabel(label.id, { shipping: setup, email, giving }));
+  await viaProvider(() => refreshLabel(label.id, { shipping: setup, giving }));
 }

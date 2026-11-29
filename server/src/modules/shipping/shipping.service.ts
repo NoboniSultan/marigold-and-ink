@@ -516,8 +516,11 @@ export async function orderShipment(
 }
 
 /** The ID of an order's shipment, or null (for its emails' tracking). */
-export async function orderShipmentId(orderId: number): Promise<number | null> {
-  return (await shippingRepository.findByOrder(orderId))?.id ?? null;
+export async function orderShipmentId(
+  orderId: number,
+  { client }: { client?: PoolClient } = {},
+): Promise<number | null> {
+  return (await shippingRepository.findByOrder(orderId, client))?.id ?? null;
 }
 
 /** The address of a client's latest shipped order, to fill in the next one; or null. */

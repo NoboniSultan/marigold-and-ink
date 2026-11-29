@@ -1,14 +1,13 @@
 /**
  * What a shipment belongs to (milestone 12c, ADR 0021): a commission, or a shop order. The
  * label and tracking code works with either through this small interface: read or lock the
- * owner, say where it stands for shipping, move it to shipped or delivered, and tell the
- * client.
+ * owner, say where it stands for shipping, and move it to shipped or delivered (which also
+ * queues the client's email).
  *
  * Commissions are built in. Orders register themselves (orders.service.ts) when that module
  * loads, so this module never imports the orders module (which imports this one).
  */
 import type { PoolClient } from 'pg';
-import type { EmailSender } from '../../adapters/email.ts';
 import { config } from '../../config/env.js';
 import type { GivingSetup } from '../giving/giving.service.ts';
 import * as commissionsService from '../commissions/commissions.service.js';
@@ -38,8 +37,9 @@ export interface OwnerHandler {
   lock(id: number, tx: PoolClient): Promise<OwnerState>;
   stage(state: OwnerState): ShippingStage;
   /**
-   * Moves it on as the system (from tracking), in the caller's transaction. A delivered
-   * shop order records its trees with `giving` (milestone 12d).
+   * Moves it on as the system (from tracking), in the caller's transaction, queueing the
+   * client's email there too (milestone 13). A delivered shop order records its trees with
+   * `giving` (milestone 12d).
    */
   move(
     id: number,
@@ -48,12 +48,6 @@ export interface OwnerHandler {
     metadata: Record<string, unknown>,
     tx: PoolClient,
     giving: GivingSetup,
-  ): Promise<void>;
-  /** Emails the client about a move, after it committed. Never throws. */
-  notify(
-    id: number,
-    to: 'shipped' | 'delivered',
-    email: EmailSender | null | undefined,
   ): Promise<void>;
   /** Shown with the label in the shipping service's dashboard. */
   labelNote(id: number): string;
@@ -85,14 +79,6 @@ const commissionHandler: OwnerHandler = {
       { commissionId: id, toStatus: to, actor: SYSTEM_ACTOR, reason, metadata },
       { client: tx },
     );
-  },
-  async notify(id, to, email) {
-    // Imported when needed: the tracking service imports this module.
-    const { notifyStatusChange } = await import('./shipping.tracking.service.ts');
-    const commission = await commissionsService.lockCommission(id, undefined);
-    // About the move that happened, not where it stands now (delivered as the first news
-    // moves through shipped: one email for each).
-    await notifyStatusChange({ ...commission, status: to }, email);
   },
   labelNote: (id) => `Commission #${id}`,
   adminUrl: (id) => `${config.publicUrl ?? ''}/admin/commissions/${id}`,
