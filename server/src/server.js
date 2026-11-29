@@ -10,6 +10,10 @@ const FILE_SWEEP_MS = 24 * 60 * 60 * 1000;
 const TRACKING_CHECK_MS = 24 * 60 * 60 * 1000;
 /** How often unpaid shop orders past their payment page are settled (stock released). */
 const ORDER_SWEEP_MS = 5 * 60 * 1000;
+/** How often the email outbox is checked for retries (ADR 0023); also once at startup. */
+const EMAIL_SEND_MS = 60 * 1000;
+/** How often old emails are deleted from the outbox; also once at startup. */
+const EMAIL_PURGE_MS = 24 * 60 * 60 * 1000;
 
 const app = createApp();
 const server = app.listen(config.port, () => {
@@ -28,6 +32,12 @@ const server = app.listen(config.port, () => {
   // missed (milestone 12b). Never throws.
   app.locals.releaseExpiredOrders();
   setInterval(() => app.locals.releaseExpiredOrders(), ORDER_SWEEP_MS).unref();
+  // Emails queued before a restart, or waiting for a retry, are sent now and then every
+  // minute; old ones are deleted daily (milestone 13). Neither ever throws.
+  app.locals.sendEmails();
+  setInterval(() => app.locals.sendEmails(), EMAIL_SEND_MS).unref();
+  app.locals.purgeOldEmails();
+  setInterval(() => app.locals.purgeOldEmails(), EMAIL_PURGE_MS).unref();
 });
 
 /**

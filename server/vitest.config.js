@@ -117,6 +117,13 @@ export default defineConfig({
           functions: 100,
           lines: 100,
         },
+        // The email outbox: its retry rules and sender (ADR 0023).
+        'src/modules/notifications/notifications.{rules,service}.ts': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
         'src/adapters/digitalHumani.ts': {
           statements: 100,
           branches: 100,

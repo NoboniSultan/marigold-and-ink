@@ -18,6 +18,7 @@ import { createDefaultAdapters } from './adapters/index.ts';
 import { stripeWebhook } from './modules/payments/payments.controller.ts';
 import { expireOpenCheckouts } from './modules/payments/payments.service.ts';
 import { requestPendingTrees } from './modules/giving/giving.service.ts';
+import { purgeOldEmails, sendDueEmails } from './modules/notifications/notifications.service.ts';
 import { purgeExpiredFiles } from './modules/files/files.service.ts';
 import { shippoWebhookRouter } from './modules/shipping/shipping.routes.ts';
 import { shopPhotosRouter } from './modules/shop/shop.routes.ts';
@@ -71,6 +72,12 @@ export function createApp({
     donationPercent,
     requestTrees: app.locals.requestPendingTrees,
   });
+  // Sends the emails that are due from the outbox (ADR 0023). Controllers call it after a
+  // change that queued emails has committed; server.js also runs it every minute (retries).
+  // Never throws.
+  app.locals.sendEmails = () => sendDueEmails(adapters.email);
+  // Deletes emails sent or given up on 30 days ago; server.js runs it daily.
+  app.locals.purgeOldEmails = () => purgeOldEmails();
   // Deletes files whose keeping period is over (ADR 0016); server.js runs it daily.
   app.locals.purgeExpiredFiles = () => purgeExpiredFiles(adapters.storage);
   // Checks every package still on its way, and pending label refunds (milestone 11b);
