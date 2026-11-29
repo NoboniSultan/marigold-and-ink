@@ -4,6 +4,7 @@ import type { PaymentsMeta } from '@shared/types/payment.ts';
 import type { AppAdapters } from '../../adapters/index.ts';
 import { WebhookSignatureError } from '../../adapters/stripe/stripeGateway.ts';
 import { config } from '../../config/env.js';
+import { sendQueuedEmails } from '../../lib/sendQueuedEmails.ts';
 import { ValidationError } from '../../errors/index.js';
 import * as paymentsService from './payments.service.ts';
 import { handleStripeWebhook } from './payments.webhooks.ts';
@@ -43,6 +44,7 @@ export async function refund(req: Request, res: Response) {
   const { id } = req.validated.params as z.infer<typeof commissionParams>;
   const body = req.validated.body as z.infer<typeof refundBody>;
   const result = await paymentsService.refund(id, sessionUser(req), body, gateway(req));
+  await sendQueuedEmails(req); // "refunded", when this refund covered everything
   res.status(201).json({ data: result });
 }
 
@@ -56,11 +58,10 @@ export async function stripeWebhook(req: Request, res: Response) {
       req.body as Buffer,
       req.get('stripe-signature'),
       gateway(req),
-      {
-        donationPercent: req.app.locals.donationPercent ?? null,
-        email: (req.app.locals.adapters as AppAdapters).email,
-      },
+      { donationPercent: req.app.locals.donationPercent ?? null },
     );
+    // The emails this event queued (a payment, an order confirmation), now it committed.
+    if (!duplicate) await sendQueuedEmails(req);
     // Send any trees this payment funded. Not awaited: Stripe gets its answer at once, and
     // a Digital Humani problem leaves the trees pending for the next try (never throws).
     if (!duplicate) void req.app.locals.requestPendingTrees?.();

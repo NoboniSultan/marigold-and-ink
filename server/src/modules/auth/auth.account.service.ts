@@ -23,6 +23,7 @@ import * as quotesService from '../quotes/quotes.service.js';
 import * as paymentsService from '../payments/payments.service.ts';
 import * as filesService from '../files/files.service.ts';
 import * as ordersService from '../orders/orders.service.ts';
+import * as notificationsService from '../notifications/notifications.service.ts';
 import * as shippingService from '../shipping/shipping.service.ts';
 import * as authRepository from './auth.repository.ts';
 import {
@@ -206,7 +207,7 @@ export async function changePassword(
  *   2. refuse admins and clients with a paid commission still in progress;
  *   3. cancel unpaid requests and clear commission notes (commissions service);
  *   4. unlink Google, drop any pending codes, remove their reference photos (ADR 0016),
- *      sign out everywhere;
+ *      sign out everywhere, and delete their emails from the outbox (milestone 13);
  *   5. anonymize the user row (no email, name, or password left).
  * Returns the commissions it cancelled (for the after-cancel step) and the storage keys of
  * the removed photos (for the caller to delete from storage once this has committed).
@@ -255,6 +256,8 @@ export async function deleteAccount(
     // Name and street off past shipments; the city, state, and ZIP stay for records.
     await shippingService.removeAddressesForDeletedClient(userId, { client });
     await authRepository.deleteSessionsForUser(userId, client);
+    // Their emails, sent or waiting (ADR 0023): the outbox keeps no copy of them.
+    await notificationsService.deleteEmailsForUser(userId, { client });
     await usersService.anonymize(userId, { client });
     return { canceled, removedFileKeys, canceledOrderSessions };
   });

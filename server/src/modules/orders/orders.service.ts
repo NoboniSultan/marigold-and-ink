@@ -34,7 +34,6 @@ import type {
   PricedLine,
   RefundOrderInput,
 } from '@shared/types/order.ts';
-import type { EmailSender } from '../../adapters/email.ts';
 import {
   PaymentGatewayError,
   type PaymentEvent,
@@ -44,13 +43,13 @@ import { config } from '../../config/env.js';
 import { withTransaction } from '../../db/transaction.ts';
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from '../../errors/index.js';
 import { assertCanAccessOwnedResource } from '../../lib/authorization.js';
-import { hasPlaceholder } from '../../lib/emailText.ts';
 import { logger } from '../../lib/logger.js';
 import { toLimitOffset, toPageMeta } from '../../lib/pagination.js';
 import { requireGateway } from '../payments/payments.service.ts';
 import { refundableCents as afterTrees } from '../giving/giving.calculator.ts';
 import * as givingService from '../giving/giving.service.ts';
 import type { GivingSetup } from '../giving/giving.service.ts';
+import * as notificationsService from '../notifications/notifications.service.ts';
 import * as shopService from '../shop/shop.service.ts';
 import * as usersService from '../users/users.service.ts';
 import * as ordersRepository from './orders.repository.ts';
@@ -84,10 +83,6 @@ interface SessionUser {
   email: string;
   role: 'client' | 'admin';
 }
-
-type Email = EmailSender | null | undefined;
-/** Work to do once the transaction has committed (emails), never before. */
-type AfterCommit = (() => Promise<void>)[];
 
 const orderNotFound = () => new NotFoundError('Order not found', { code: 'ORDER_NOT_FOUND' });
 
@@ -206,6 +201,10 @@ async function moveOrder(
     );
   }
   await ordersRepository.setStatus(order.id, to, tx);
+  // A shipped order's client hears it shipped and arrived (milestone 13: queued here).
+  if ((to === 'shipped' || to === 'delivered') && !order.pickup) {
+    await queuePackageEmail(order, to, tx);
+  }
   await ordersRepository.insertEvent(
     {
       orderId: order.id,
@@ -361,19 +360,13 @@ export function lastAddress(user: SessionUser): Promise<ShippingAddress | null> 
  * is checked first (if it was in fact paid, it's recorded as paid), then expired, and its
  * items go back on sale.
  */
-async function closeEarlierCheckouts(
-  user: SessionUser,
-  gateway: PaymentGateway,
-  tx: PoolClient,
-  after: AfterCommit,
-  email: Email,
-) {
+async function closeEarlierCheckouts(user: SessionUser, gateway: PaymentGateway, tx: PoolClient) {
   for (const order of await ordersRepository.lockPendingForClient(user.id, tx)) {
     const sessionId = order.stripeCheckoutSessionId;
     if (sessionId) {
       const status = await viaGateway(() => gateway.getCheckoutStatus(sessionId));
       if (status.status === 'complete' && status.paid && status.paymentIntentId) {
-        await recordPaid(order, status.paymentIntentId, tx, after, email);
+        await recordPaid(order, status.paymentIntentId, tx);
         continue;
       }
       if (status.status === 'open') {
@@ -399,12 +392,10 @@ export async function startCheckout(
   { items: lines, shipping: chosen }: CheckoutInput,
   {
     gateway: gatewayOrNull,
-    email,
     shopOpen,
     shipping,
   }: {
     gateway: PaymentGateway | null;
-    email?: Email;
     shopOpen: boolean;
     shipping?: ShippingSetup | null;
   },
@@ -445,10 +436,8 @@ export async function startCheckout(
   const chargedShipping = delivery
     ? shippingCents(delivery.rate.amountCents, delivery.quote.packagingFeeCents)
     : 0;
-  const after: AfterCommit = [];
-
-  const started = await withTransaction(async (tx) => {
-    await closeEarlierCheckouts(user, gateway, tx, after, email);
+  return withTransaction(async (tx) => {
+    await closeEarlierCheckouts(user, gateway, tx);
     const order = await ordersRepository.insertOrder(
       {
         clientId: user.id,
@@ -512,56 +501,55 @@ export async function startCheckout(
     );
     return { orderId: order.id, url: session.url };
   });
-  await runAfter(after);
-  return started;
 }
 
 // --- Paid ---
 
-/** Records the payment and moves the order to paid; the confirmation is emailed after commit. */
-async function recordPaid(
-  order: OrderRecord,
-  paymentIntentId: string,
-  tx: PoolClient,
-  after: AfterCommit,
-  email: Email,
-) {
+/** Records the payment, moves the order to paid, and queues the confirmation email. */
+async function recordPaid(order: OrderRecord, paymentIntentId: string, tx: PoolClient) {
   await ordersRepository.markPaid(order.id, paymentIntentId, tx);
   await moveOrder(order, 'paid', ORDER_SYSTEM, 'Paid', tx);
-  after.push(() => sendConfirmation(order.id, email));
+  await queueConfirmation(order, tx);
 }
 
-async function sendConfirmation(orderId: number, email: Email) {
-  if (!email) return;
-  const record = await ordersRepository.findById(orderId);
-  const client = record && (await usersService.findById(record.clientId));
-  if (!record || !client) return;
-  const [order] = await loadOrders([record]);
+const orderPageUrl = (orderId: number) => `${config.publicUrl ?? ''}/orders/${orderId}`;
+
+/** The order confirmation (milestone 12b), queued in the payment's transaction (13). */
+async function queueConfirmation(order: OrderRecord, tx: PoolClient) {
+  const client = await usersService.findById(order.clientId, { client: tx });
+  if (!client) return; // the account was deleted
+  const items = await ordersRepository.itemsFor([order.id], tx);
   const message = orderConfirmationEmail(client.email, {
-    id: order!.id,
-    items: order!.items,
-    shippingCents: order!.shippingCents,
-    pickup: order!.pickup,
-    totalCents: order!.totalCents,
-    pageUrl: `${config.publicUrl ?? ''}/orders/${orderId}`,
+    id: order.id,
+    items: items.map((item) => ({
+      ...item,
+      lineCents: lineCents(item.unitPriceCents, item.quantity),
+    })),
+    shippingCents: order.shippingCents,
+    pickup: order.pickup,
+    totalCents: totalOf(order),
+    pageUrl: orderPageUrl(order.id),
   });
-  // The owner's wording isn't written yet: never send placeholder text to a real person.
-  if (config.nodeEnv === 'production' && hasPlaceholder(message)) {
-    logger.warn({ orderId }, 'order email not sent: its wording is still a placeholder');
-    return;
-  }
-  await email.send(message);
+  await notificationsService.queueEmail('order.confirmation', message, {
+    userId: client.id,
+    client: tx,
+  });
 }
 
-/** Runs post-commit work; a failure (an email) is logged, never thrown. */
-async function runAfter(after: AfterCommit) {
-  for (const task of after) {
-    try {
-      await task();
-    } catch (err) {
-      logger.error({ err }, 'after-order step failed');
-    }
-  }
+/** A shipped order's "on its way" or "arrived" email, with its tracking if it has a label. */
+async function queuePackageEmail(order: OrderRecord, to: 'shipped' | 'delivered', tx: PoolClient) {
+  const client = await usersService.findById(order.clientId, { client: tx });
+  if (!client) return;
+  const message = await trackingService.packageEmail(
+    {
+      to: client.email,
+      status: to,
+      shipmentId: await shippingService.orderShipmentId(order.id, { client: tx }),
+      pageUrl: orderPageUrl(order.id),
+    },
+    tx,
+  );
+  await notificationsService.queueEmail(`order.${to}`, message, { userId: client.id, client: tx });
 }
 
 /**
@@ -605,9 +593,8 @@ async function refundLatePayment(
  */
 export async function handleOrderEvent(
   event: PaymentEvent,
-  { gateway, email }: { gateway: PaymentGateway; email: Email },
+  { gateway }: { gateway: PaymentGateway },
   tx: PoolClient,
-  after: AfterCommit,
 ): Promise<boolean> {
   if (event.type === 'checkout.completed' || event.type === 'checkout.expired') {
     const found = await ordersRepository.findBySessionId(event.session.id, tx);
@@ -625,7 +612,7 @@ export async function handleOrderEvent(
       return true;
     }
     if (order.status === 'pending_payment') {
-      await recordPaid(order, session.paymentIntentId, tx, after, email);
+      await recordPaid(order, session.paymentIntentId, tx);
     } else if (!order.stripePaymentIntentId) {
       await refundLatePayment(
         order,
@@ -879,45 +866,30 @@ const MANUAL_REASONS = {
   picked: 'Picked up',
 } as const;
 
-/** Emails the client about a shipped order's move (its tracking if it has a label). */
-async function notifyPackage(orderId: number, to: 'shipped' | 'delivered', email: Email) {
-  const order = await ordersRepository.findById(orderId);
-  if (!order || order.pickup) return;
-  await trackingService.sendPackageEmail(
-    {
-      clientId: order.clientId,
-      status: to,
-      shipmentId: (await shippingService.orderShipmentId(orderId)) ?? null,
-      pageUrl: `${config.publicUrl ?? ''}/orders/${orderId}`,
-      context: { orderId },
-    },
-    email,
-  );
-}
-
 /**
  * The admin marks an order shipped or delivered by hand (no label, or before tracking
- * catches up), or a pickup as collected (delivered). Shipped orders' clients are emailed;
- * a delivered order's trees are requested once this commits.
+ * catches up), or a pickup as collected (delivered). Shipped orders' clients are emailed
+ * (queued in the change); a delivered order's trees are requested once this commits.
  */
 export async function markOrder(
   admin: SessionUser,
   orderId: number,
   to: 'shipped' | 'delivered',
-  { email, giving }: { email: Email; giving: GivingSetup },
+  { giving }: { giving: GivingSetup },
 ): Promise<AdminOrder> {
-  const order = await withTransaction(async (tx) => {
+  await withTransaction(async (tx) => {
     const locked = await ordersRepository.findById(orderId, tx, { forUpdate: true });
     if (!locked) throw orderNotFound();
     const reason = locked.pickup ? MANUAL_REASONS.picked : MANUAL_REASONS[to];
     await moveOrder(locked, to, { type: 'admin', userId: admin.id }, reason, tx, giving);
-    return locked;
   });
-  const after: AfterCommit = [];
-  if (!order.pickup) after.push(() => notifyPackage(orderId, to, email));
-  if (to === 'delivered' && giving.requestTrees)
-    after.push(async () => void (await giving.requestTrees!()));
-  await runAfter(after);
+  if (to === 'delivered' && giving.requestTrees) {
+    try {
+      await giving.requestTrees();
+    } catch (err) {
+      logger.error({ err, orderId }, 'tree request after delivery failed');
+    }
+  }
   return getAdminOrder(orderId);
 }
 
@@ -947,13 +919,6 @@ registerShipmentOwner('order', {
     const order = (await ordersRepository.findById(id, tx, { forUpdate: true }))!;
     await moveOrder(order, to, ORDER_SYSTEM, reason, tx, giving);
   },
-  async notify(id, to, email) {
-    try {
-      await notifyPackage(id, to, email);
-    } catch (err) {
-      logger.error({ err, orderId: id }, 'order shipping email failed');
-    }
-  },
   labelNote: (id) => `Order #${id}`,
   adminUrl: (id) => `${config.publicUrl ?? ''}/admin/orders/${id}`,
 });
@@ -967,11 +932,9 @@ registerShipmentOwner('order', {
  */
 export async function releaseExpiredOrders({
   gateway,
-  email,
   now = new Date(),
 }: {
   gateway: PaymentGateway | null;
-  email: Email;
   now?: Date;
 }): Promise<{ paid: number; expired: number; failed: number }> {
   const result = { paid: 0, expired: 0, failed: 0 };
@@ -990,19 +953,17 @@ export async function releaseExpiredOrders({
           logger.warn({ orderId: candidate.id }, 'order paid by a delayed method; still waiting');
           continue;
         }
-        const after: AfterCommit = [];
         await withTransaction(async (tx) => {
           const order = (await ordersRepository.findById(candidate.id, tx, { forUpdate: true }))!;
           if (order.status !== 'pending_payment') return; // the webhook got there first
           if (status.status === 'complete' && status.paid && status.paymentIntentId) {
-            await recordPaid(order, status.paymentIntentId, tx, after, email);
+            await recordPaid(order, status.paymentIntentId, tx);
             result.paid += 1;
           } else {
             await endUnpaid(order, 'expired', ORDER_SYSTEM, 'The payment page expired', tx);
             result.expired += 1;
           }
         });
-        await runAfter(after);
       } catch (err) {
         result.failed += 1;
         logger.error({ err, orderId: candidate.id }, 'could not settle an expired order');

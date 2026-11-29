@@ -24,8 +24,8 @@ export async function findByIds(ids: number[]): Promise<Map<number, UserRecord>>
 }
 
 /** The admin accounts (the owner), for notices meant for them. */
-export function findAdmins(): Promise<UserRecord[]> {
-  return usersRepository.findAdmins();
+export function findAdmins({ client }: Tx = {}): Promise<UserRecord[]> {
+  return usersRepository.findAdmins(client);
 }
 
 export async function getById(id: number, { client }: Tx = {}): Promise<UserRecord> {

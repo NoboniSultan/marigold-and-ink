@@ -128,6 +128,7 @@ describe('deleting emails', () => {
     await queueEmail('test.old', message());
     await queueEmail('test.new', message());
     await sendDueEmails(fakeEmail().sender);
+    expect(await purgeOldEmails()).toBe(0); // nothing is 30 days old yet
     await pool.query(
       "UPDATE email_outbox SET sent_at = now() - interval '31 days' WHERE kind = 'test.old'",
     );

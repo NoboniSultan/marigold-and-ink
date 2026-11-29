@@ -85,6 +85,12 @@ export default defineConfig({
       thresholds: {
         lines: 90,
         branches: 85,
+        'src/modules/commissions/commissions.emailRules.ts': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
         'src/modules/commissions/commissions.stateMachine.ts': {
           statements: 100,
           branches: 100,

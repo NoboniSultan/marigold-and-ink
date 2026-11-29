@@ -14,6 +14,7 @@ import type {
 } from '@shared/types/order.ts';
 import type { AppAdapters } from '../../adapters/index.ts';
 import type { GivingSetup } from '../giving/giving.service.ts';
+import { sendQueuedEmails } from '../../lib/sendQueuedEmails.ts';
 import * as ordersService from './orders.service.ts';
 import * as labelsService from '../shipping/shipping.labels.service.ts';
 import * as trackingService from '../shipping/shipping.tracking.service.ts';
@@ -52,11 +53,12 @@ export async function checkout(req: Request, res: Response) {
     req.validated.body as CheckoutInput,
     {
       gateway: adapters(req).payments,
-      email: adapters(req).email,
       shopOpen: shopOpen(req),
       shipping: adapters(req).shipping,
     },
   );
+  // An earlier checkout found paid on the way queues its confirmation.
+  await sendQueuedEmails(req);
   res.status(201).json({ data: started } satisfies ApiResponse<CheckoutStarted>);
 }
 
@@ -114,8 +116,9 @@ export async function mark(req: Request, res: Response) {
     req.user as User,
     orderId(req),
     (req.validated.body as { toStatus: 'shipped' | 'delivered' }).toStatus,
-    { email: adapters(req).email, giving: giving(req) },
+    { giving: giving(req) },
   );
+  await sendQueuedEmails(req);
   res.json({ data: updated } satisfies ApiResponse<AdminOrder>);
 }
 
@@ -148,8 +151,8 @@ export async function voidLabel(req: Request, res: Response) {
 export async function refreshTracking(req: Request, res: Response) {
   await trackingService.refreshOwner(order(req), {
     shipping: adapters(req).shipping,
-    email: adapters(req).email,
     giving: giving(req),
   });
+  await sendQueuedEmails(req);
   await sendAdminOrder(req, res);
 }

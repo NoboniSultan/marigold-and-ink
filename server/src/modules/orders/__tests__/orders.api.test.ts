@@ -585,7 +585,6 @@ describe('the release sweep', () => {
     const { releaseExpiredOrders } = await import('../orders.service.ts');
     const result = await releaseExpiredOrders({
       gateway: stripe.gateway,
-      email: null,
       now: later(),
     });
 
@@ -612,13 +611,13 @@ describe('the release sweep', () => {
 
     const result = await releaseExpiredOrders({
       gateway: stripe.gateway,
-      email: email.sender,
       now: later(),
     });
 
     expect(result).toEqual({ paid: 1, expired: 0, failed: 0 });
     expect((await orderRow(paid.orderId)).status).toBe('paid');
     expect((await orderRow(open.orderId)).status).toBe('pending_payment');
+    await app.locals.sendEmails(); // the confirmation was queued with the payment
     expect(email.sent).toHaveLength(1);
   });
 
@@ -631,9 +630,11 @@ describe('the release sweep', () => {
     });
     const { releaseExpiredOrders } = await import('../orders.service.ts');
 
-    expect(
-      await releaseExpiredOrders({ gateway: stripe.gateway, email: null, now: later() }),
-    ).toEqual({ paid: 0, expired: 0, failed: 0 });
+    expect(await releaseExpiredOrders({ gateway: stripe.gateway, now: later() })).toEqual({
+      paid: 0,
+      expired: 0,
+      failed: 0,
+    });
     expect((await orderRow(orderId)).status).toBe('pending_payment');
     expect(await stock(id)).toBe(1);
   });
@@ -642,18 +643,22 @@ describe('the release sweep', () => {
     await pendingOrder();
     const { releaseExpiredOrders } = await import('../orders.service.ts');
     stripe.failNext('status');
-    expect(
-      await releaseExpiredOrders({ gateway: stripe.gateway, email: null, now: later() }),
-    ).toEqual({ paid: 0, expired: 0, failed: 1 });
-    expect(await releaseExpiredOrders({ gateway: null, email: null })).toEqual({
+    expect(await releaseExpiredOrders({ gateway: stripe.gateway, now: later() })).toEqual({
+      paid: 0,
+      expired: 0,
+      failed: 1,
+    });
+    expect(await releaseExpiredOrders({ gateway: null })).toEqual({
       paid: 0,
       expired: 0,
       failed: 0,
     });
     const spy = vi.spyOn(pool, 'query').mockRejectedValueOnce(new Error('db down'));
-    expect(
-      await releaseExpiredOrders({ gateway: stripe.gateway, email: null, now: later() }),
-    ).toEqual({ paid: 0, expired: 0, failed: 0 });
+    expect(await releaseExpiredOrders({ gateway: stripe.gateway, now: later() })).toEqual({
+      paid: 0,
+      expired: 0,
+      failed: 0,
+    });
     spy.mockRestore();
   });
 });
