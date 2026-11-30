@@ -30,6 +30,7 @@ const COMMISSION = {
   quotedTotalCents: null,
   depositCents: null,
   balanceCents: null,
+  quoteExpiresAt: null,
   createdAt: '2026-11-24T15:00:00.000Z',
   updatedAt: '2026-11-24T15:00:00.000Z',
 };
