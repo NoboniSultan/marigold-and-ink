@@ -3,10 +3,22 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
-## [Unreleased]
+## [0.20.0] - 2026-11-29 (Milestone 14: messaging)
+
+### Added
+
+- **Messaging** ([ADR 0025](docs/decisions/0025-commission-messaging.md)): a thread on each commission page, between the client and the owner, in the owner's wording.
+  - Plain text up to 5,000 characters; the owner's messages are signed "Marigold & Ink", and each side sees its own as "You".
+  - A canceled or refunded request keeps its thread, read-only (409 `MESSAGES_CLOSED`). A delivered commission stays open.
+  - Opening the thread marks the other side's messages read. Unread messages show as "2 new messages" on the account page and the admin commissions list (`GET /messages/unread`).
+  - A new message emails the other side (the owner's wording for the client), only if it had nothing unread in the thread already, so emails don't pile up. The email links to the thread without the message text.
+  - The thread refreshes every 30 seconds and when the tab regains focus. At most 20 messages per 10 minutes per account.
+- The data download includes each commission's messages.
+- The privacy policy's new section 1G, "Messages" (the owner's wording), and its account-deletion list.
 
 ### Changed
 
+- Deleting an account also deletes the message threads on the client's commissions, both sides.
 - **Gallery titles** (the owner's, 2026-11-29): 17 works that were untitled or had working names now have their real titles, and their web addresses follow (for example `/gallery/frida-kahlo`). *Clay Book* is hidden from the gallery (unpublished, so it can come back).
 
 ## [0.19.0] - 2026-11-29 (Milestone 13b: quote expiry and reminders)

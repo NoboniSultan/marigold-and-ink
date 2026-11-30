@@ -4,8 +4,8 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
 
 ## Deferred features
 
-- **Messaging** (6.7): a message thread per commission. The `messages` table is created in milestone 2; its endpoints come later.
-- **Email notifications** (6.7): commission status emails come in milestone 13, through an outbox in Postgres ([ADR 0023](decisions/0023-email-outbox-in-postgres.md)). Later (13b): payment reminders and a reminder before a quote expires, once the owner sets the days; emails for new messages; the donation amount in order confirmations.
+- **Messaging, later** (ADR 0025, built in milestone 14): attachments in messages; loading messages older than the latest 100 on the page (the data download has them all); a "seen" mark; live updates instead of refreshing every 30 seconds.
+- **Email notifications** (6.7): commission emails (milestone 13, [ADR 0023](decisions/0023-email-outbox-in-postgres.md)), reminders (13b), and new-message emails (14) are built. Still to come: the donation amount in order confirmations.
 - **Email follow-ups** (ADR 0023): an admin page listing emails that failed.
 - **Background jobs**: no longer BullMQ on Redis (production has no Redis; ADR 0023). Emails use the Postgres outbox, and the scheduled sweeps stay timers in the web server.
 - **Slots and waitlist** (6.6): a maximum number of active commissions per period, with automatic promotion from the waitlist.
@@ -49,7 +49,7 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
 - **Real backups before real customers use the site**: Neon Free keeps only 6 hours of restore history and 1 GB of storage. Move to a paid Neon or Render Postgres plan; only `DATABASE_URL` changes. On a paid Render web instance, also move `migrate:up && seed` to `preDeployCommand`.
 - **Browser tests in CI:** milestone 5b was checked in headless Chrome by hand (Playwright driving the real site: morph, Escape close, 3D, register → commission). Add Playwright to CI so the shared-layout exit and the 3D scene, which jsdom can't run, are tested on every PR.
 - **Trim the main bundle** (about 168 KB gzipped): Motion's `LazyMotion` with `m` components loads only the features in use. `layoutId` needs the `domMax` feature set, so measure before and after.
-- **Client dashboard** (quote acceptance, messages): the account page (milestone 7c) lists a client's commissions; accepting a quote and messaging aren't built.
+- **Client dashboard** (quote acceptance): the account page (milestone 7c) lists a client's commissions, with unread messages marked since milestone 14; accepting a quote isn't a separate step (paying the deposit accepts it).
 - **Migration-tool audit** (found in milestone 6): `npm audit` reports 3 moderate advisories in the server's production dependencies, all through `node-pg-migrate` 9.0.0 → `glob` 13.x (GHSA-3g3m-2fjr-6pw4) → `minimatch` 10.x (GHSA-g3hv-75wg-m249). They only run during `migrate:up`, on our own fixed file patterns, never on visitor input. Patched `glob` 14 / `minimatch` 11 exist, but `node-pg-migrate` pins `glob ~13.0.0`, and npm's suggested fix is a downgrade to `node-pg-migrate` 7, so neither was applied. Re-check when `node-pg-migrate` releases an update; an npm `overrides` entry is the fallback if it doesn't.
 - **Health check for Redis** once Redis is used.
 - **Replace placeholder prices** before taking real orders: `server/src/db/seeds/pricing.placeholder.js` holds placeholder prices; deactivate those rules and insert real ones. (The **50% deposit** and **two revisions** are now the owner's own values, stated in the terms of service, 2026-11-24; `DEPOSIT_PERCENT=50` and `COMMISSION_REVISION_LIMIT=2` stay as they are.)
@@ -64,7 +64,7 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
 - **Delayed payment methods** (bank debits, etc.): Checkout is cards-only so `checkout.session.completed` means paid. Others need the `checkout.session.async_payment_succeeded` / `_failed` events.
 - **Publish the Google sign-in app** once the contact email is in: Google Cloud → OAuth consent screen → app name, support email, homepage `https://noboni.art`, privacy policy `https://noboni.art/privacy`, authorized domain `noboni.art` (verified in Google Search Console with a TXT record at Porkbun), then **Publish app**.
 - **Quote commission #2 on the live site** (owner, 2026-11-24): a test request waiting at `inquiry`. With milestone 9 deployed: Admin → Commissions → #2 → Generate quote → Send.
-- **Keep the privacy policy current** (`client/src/content/privacy.md`, with `docs/privacy-data-inventory.md`) as features are added: reference uploads, messaging, shipping addresses.
+- **Keep the privacy policy current** (`client/src/content/privacy.md`, with `docs/privacy-data-inventory.md`) as features are added (reference uploads, shipping addresses, and messages are covered).
 - **Admin screens still to come:** artworks (today `content/artworks.json` or the API), pricing rules, and users.
 - **Payment dates in the report** (ADR 0015): payments are dated by when Checkout started. Add a `succeeded_at` column if a payment ever lands in the wrong month.
 - **Two paid sessions for one stage** can't both be recorded (ADR 0011): the second event would keep failing and retrying. Practically impossible with page reuse and expiry on cancel; if it ever happens, refund it automatically like a late payment.

@@ -37,7 +37,8 @@ Marigold & Ink is a full-stack platform for selling handmade art: custom portrai
 | Shop shipping: the owner's packing types, a packed weight per option, live USPS prices for the whole order in the cart (plus the packaging fee once per order), local pickup for pickup-only pieces, labels, tracking, and shipped/delivered emails for orders | Built (12c); packing types and weights are entered by the owner ([ADR 0021](docs/decisions/0021-shop-shipping.md)); pickup wording is a placeholder |
 | Commission emails: the client hears about their quote, deposit, the work starting, the final payment, being paid, cancellations, and refunds; the owner about new requests, revisions, cancellations, and payments. All site emails go through an outbox in Postgres, retried until they're sent | Built (13) ([ADR 0023](docs/decisions/0023-email-outbox-in-postgres.md)), with the owner's wording |
 | Quote expiry and reminders: quotes are payable for 14 days (the terms), with a reminder 3 days before; an expired quote closes the request; final-payment reminders after 7 and 14 days | Built (13b) ([ADR 0024](docs/decisions/0024-quote-expiry-and-reminders.md)) |
-| Messaging, slots | Later (see backlog) |
+| Messaging: a thread on each commission between the client and the owner; unread badges; an email for new messages (without their text), sent once until the thread is read; read-only once a request is canceled or refunded | Built (14) ([ADR 0025](docs/decisions/0025-commission-messaging.md)) |
+| Slots and waitlist, analytics | Later (see backlog) |
 
 ## Tech stack
 
@@ -393,6 +394,7 @@ Architecture Decision Records live in [docs/decisions/](docs/decisions/):
 - [0022: Trees for shop orders](docs/decisions/0022-trees-for-shop-orders.md)
 - [0023: Emails through an outbox in Postgres](docs/decisions/0023-email-outbox-in-postgres.md)
 - [0024: Quote expiry and reminders](docs/decisions/0024-quote-expiry-and-reminders.md)
+- [0025: Commission messaging](docs/decisions/0025-commission-messaging.md)
 
 ## Roadmap
 
