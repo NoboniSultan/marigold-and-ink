@@ -23,6 +23,7 @@ import * as quotesService from '../quotes/quotes.service.js';
 import * as paymentsService from '../payments/payments.service.ts';
 import * as filesService from '../files/files.service.ts';
 import * as ordersService from '../orders/orders.service.ts';
+import * as messagesService from '../messages/messages.service.ts';
 import * as notificationsService from '../notifications/notifications.service.ts';
 import * as shippingService from '../shipping/shipping.service.ts';
 import * as authRepository from './auth.repository.ts';
@@ -158,10 +159,11 @@ export async function exportData(user: UserRecord) {
     });
     for (const commission of batch) {
       if (!commission) continue;
-      const [events, payments, shipment] = await Promise.all([
+      const [events, payments, shipment, messages] = await Promise.all([
         commissionsService.listEvents(commission.id, user),
         paymentsService.listPayments(commission.id, user),
         shippingService.shipmentForExport(commission),
+        messagesService.threadForExport(commission.id),
       ]);
       let quote = null;
       try {
@@ -169,7 +171,7 @@ export async function exportData(user: UserRecord) {
       } catch (err) {
         if (!(err instanceof NotFoundError)) throw err; // no quote sent yet
       }
-      commissions.push({ ...commission, events, quote, payments, shipment });
+      commissions.push({ ...commission, events, quote, payments, shipment, messages });
     }
     if (page * 100 >= meta.total) break;
   }
@@ -207,7 +209,8 @@ export async function changePassword(
  *   2. refuse admins and clients with a paid commission still in progress;
  *   3. cancel unpaid requests and clear commission notes (commissions service);
  *   4. unlink Google, drop any pending codes, remove their reference photos (ADR 0016),
- *      sign out everywhere, and delete their emails from the outbox (milestone 13);
+ *      sign out everywhere, delete their emails from the outbox (milestone 13) and their
+ *      commissions' messages (milestone 14);
  *   5. anonymize the user row (no email, name, or password left).
  * Returns the commissions it cancelled (for the after-cancel step) and the storage keys of
  * the removed photos (for the caller to delete from storage once this has committed).
@@ -258,6 +261,8 @@ export async function deleteAccount(
     await authRepository.deleteSessionsForUser(userId, client);
     // Their emails, sent or waiting (ADR 0023): the outbox keeps no copy of them.
     await notificationsService.deleteEmailsForUser(userId, { client });
+    // Their commissions' message threads, both sides (milestone 14, ADR 0025).
+    await messagesService.deleteForDeletedClient(userId, { client });
     await usersService.anonymize(userId, { client });
     return { canceled, removedFileKeys, canceledOrderSessions };
   });

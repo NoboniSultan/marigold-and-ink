@@ -140,6 +140,21 @@ export async function createCommissionEvent(overrides = {}) {
   });
 }
 
+/** A message in a commission's thread, from its client unless `senderUserId` says otherwise. */
+export async function createMessage(overrides = {}) {
+  const commissionId = overrides.commissionId ?? (await createCommission()).id;
+  const senderUserId =
+    overrides.senderUserId ??
+    (await pool.query('SELECT client_id FROM commissions WHERE id = $1', [commissionId])).rows[0]
+      .client_id;
+  return insert('messages', {
+    body: `Message ${next()}`,
+    ...overrides,
+    commissionId,
+    senderUserId,
+  });
+}
+
 export async function createQuote(overrides = {}) {
   const commissionId = overrides.commissionId ?? (await createCommission()).id;
   return insert('quotes', {

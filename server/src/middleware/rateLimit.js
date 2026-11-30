@@ -65,3 +65,14 @@ export const uploadRateLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
   keyGenerator: (req) => `upload:${req.user.id}`,
 });
+
+/**
+ * Messages (milestone 14): at most 20 in 10 minutes per signed-in user, counting every
+ * attempt. Plenty for a conversation; stops one account flooding a thread or the owner's
+ * inbox. Use after requireAuth.
+ */
+export const messageRateLimiter = createRateLimiter({
+  limit: 20,
+  windowMs: 10 * 60 * 1000,
+  keyGenerator: (req) => `message:${req.user.id}`,
+});

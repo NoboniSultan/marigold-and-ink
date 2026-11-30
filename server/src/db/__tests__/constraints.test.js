@@ -8,6 +8,7 @@ import {
   createCommission,
   createQuotedCommission,
   createCommissionEvent,
+  createMessage,
   createQuote,
   createPayment,
   createCharity,
@@ -1641,6 +1642,30 @@ describe('email_outbox', () => {
       insertEmail({ last_error: 'x'.repeat(501) }),
       CHECK_VIOLATION,
       'email_outbox_text_check',
+    );
+  });
+});
+
+describe('messages', () => {
+  // A commission's thread (milestone 14, ADR 0025): plain text, 1 to 5,000 characters.
+  it('accepts a message up to 5,000 characters', async () => {
+    await expect(createMessage({ body: 'x'.repeat(5000) })).resolves.toBeDefined();
+  });
+
+  it('rejects an empty message or a longer one', async () => {
+    await expectViolation(createMessage({ body: '   ' }), CHECK_VIOLATION, 'messages_body_check');
+    await expectViolation(
+      createMessage({ body: 'x'.repeat(5001) }),
+      CHECK_VIOLATION,
+      'messages_body_length_check',
+    );
+  });
+
+  it('keeps a commission with messages from being deleted', async () => {
+    const message = await createMessage();
+    await expectViolation(
+      pool.query('DELETE FROM commissions WHERE id = $1', [message.commission_id]),
+      FOREIGN_KEY_VIOLATION,
     );
   });
 });

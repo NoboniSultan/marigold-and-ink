@@ -20,6 +20,7 @@ import { adminFilesRouter, filesRouter } from './modules/files/files.routes.ts';
 import { adminShippingRouter, shippingRouter } from './modules/shipping/shipping.routes.ts';
 import { adminShopRouter, shopRouter } from './modules/shop/shop.routes.ts';
 import { adminOrdersRouter, cartRouter, ordersRouter } from './modules/orders/orders.routes.ts';
+import { commissionMessagesRouter, messagesRouter } from './modules/messages/messages.routes.ts';
 import { requireAuth, requireRole } from './middleware/auth.js';
 
 /** Mounts every module's router. app.js mounts this whole router under /api/v1. */
@@ -33,6 +34,7 @@ apiRouter.use('/commissions/:id/quote', quotesRouter);
 apiRouter.use('/commissions/:id/payments', paymentsRouter);
 apiRouter.use('/commissions/:id/files', filesRouter);
 apiRouter.use('/commissions/:id/shipping', shippingRouter);
+apiRouter.use('/commissions/:id/messages', commissionMessagesRouter);
 apiRouter.use('/commissions', commissionsRouter);
 apiRouter.use('/artworks', artworksRouter);
 apiRouter.use('/tags', tagsRouter);
@@ -42,6 +44,7 @@ apiRouter.use('/giving', givingRouter);
 apiRouter.use('/shop', shopRouter);
 apiRouter.use('/cart', cartRouter);
 apiRouter.use('/orders', ordersRouter);
+apiRouter.use('/messages', messagesRouter);
 
 // Admin-only routes share one guard at the router level, so a route added here later
 // can't be left unprotected by forgetting requireRole on it.
