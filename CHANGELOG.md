@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [Unreleased]
+
+### Changed
+
+- The commission emails to clients have the owner's wording (2026-11-29), so they're now sent in production.
+- The privacy policy says Resend also sends commission emails, and that the site keeps a copy of each until it's sent and for up to 30 days after.
+
 ## [0.18.0] - 2026-11-29 (Milestone 13: commission emails, through an outbox)
 
 ### Added

@@ -205,6 +205,8 @@ We use Resend to deliver account emails: verification codes for registration, pa
 
 Resend receives your email address and the content of these messages, including the verification code, in order to deliver them.
 
+We also use Resend to send updates about your commission, such as when your quote is ready, when a payment is received, when work begins, and when your commission is ready, canceled, or refunded. These emails may include your commission details, payment amounts, and a link to your commission page. To make sure these updates arrive, a copy of each email is kept on our systems until it is sent and for up to 30 days afterward, and it is deleted sooner if you delete your account.
+
 **Digital Humani — Reforestation Support**
 
 Marigold & Ink intends to use Digital Humani's Reforestation as a Service platform to support tree planting through our commission contributions.
