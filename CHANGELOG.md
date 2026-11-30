@@ -15,15 +15,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
   - The thread refreshes every 30 seconds and when the tab regains focus. At most 20 messages per 10 minutes per account.
 - The data download includes each commission's messages.
 - The privacy policy's new section 1G, "Messages" (the owner's wording), and its account-deletion list.
+- *Hand-Painted Sunglasses* in the gallery (explorations).
 
 ### Changed
 
 - Deleting an account also deletes the message threads on the client's commissions, both sides.
 - **Gallery titles** (the owner's, 2026-11-29): 17 works that were untitled or had working names now have their real titles, and their web addresses follow (for example `/gallery/frida-kahlo`). *Clay Book* is hidden from the gallery (unpublished, so it can come back).
-
-### Added
-
-- *Hand-Painted Sunglasses* in the gallery (explorations).
 
 ## [0.19.0] - 2026-11-29 (Milestone 13b: quote expiry and reminders)
 
