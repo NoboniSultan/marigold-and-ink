@@ -25,6 +25,7 @@ import {
 } from '../../features/admin/adminFormat.ts';
 import styles from './Admin.module.css';
 import { AdminShipping } from '../../features/shipping/Shipping.tsx';
+import { MessageThread } from '../../features/messages/MessageThread.tsx';
 
 const money = (cents: number) => formatMoney(cents, CURRENCY);
 
@@ -94,6 +95,11 @@ export function AdminCommissionPage() {
       </section>
       <QuoteSection id={id} status={commission.status} />
       <FilesSection id={id} status={commission.status} />
+      <MessageThread
+        commissionId={id}
+        otherName={client?.displayName ?? 'A deleted account'}
+        sectionClassName={styles.section}
+      />
       {commission.fulfillmentType === 'physical' && <AdminShipping commissionId={id} />}
       <StatusSection details={details.data} />
       <MoneySection details={details.data} />
