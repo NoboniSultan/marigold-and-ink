@@ -5,6 +5,7 @@ import buttonStyles from '../../components/Button.module.css';
 import { formatMoney } from '../../features/commissions/money.ts';
 import { CURRENCY, STATUSES, formatDate, statusLabel } from '../../features/admin/adminFormat.ts';
 import styles from './Admin.module.css';
+import { UnreadBadge, useUnreadByCommission } from '../../features/messages/UnreadBadge.tsx';
 
 /** Every commission, newest first, with its client; filter by status. In the URL (?status, ?page). */
 export function AdminCommissionsPage() {
@@ -12,6 +13,7 @@ export function AdminCommissionsPage() {
   const status = params.get('status') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const list = useAdminCommissions({ page, status: status || undefined });
+  const unreadFor = useUnreadByCommission();
 
   function update(changes: Record<string, string | null>) {
     setParams(
@@ -78,6 +80,7 @@ export function AdminCommissionsPage() {
                   <tr key={c.id}>
                     <td>
                       <Link to={`/admin/commissions/${c.id}`}>#{c.id}</Link>
+                      <UnreadBadge count={unreadFor(c.id)} />
                     </td>
                     <td>
                       {c.client ? (

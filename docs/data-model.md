@@ -497,8 +497,6 @@ Milestone 12b ([ADR 0020](decisions/0020-shop-cart-and-checkout.md)): shop order
 
 ### files, messages
 
-Only the tables exist so far; the endpoints come in a later phase.
-
 | Name | Type | Why |
 | --- | --- | --- |
 | `files_kind_check` | CHECK | `reference` (the client's photo), `preview` (watermarked work in progress), or `final` (the deliverable). |
@@ -511,7 +509,11 @@ Files are used from milestone 10 ([ADR 0016](decisions/0016-commission-files-on-
 | `files_content_type_check` | CHECK | A MIME type shape such as `image/jpeg`. |
 | `files_commission_kind_idx` | Index `(commission_id, kind)` | "Previews for this commission". |
 | `messages_body_check` | CHECK | No blank messages. |
+| `messages_body_length_check` | CHECK | Up to 5,000 characters, plain text (milestone 14). |
 | `messages_commission_created_idx` | Index `(commission_id, created_at, id)` | A commission's thread, in order. |
+| `messages_unread_idx` | Partial index `(commission_id) WHERE read_at IS NULL` | Unread counts and "mark as read" (milestone 14). |
+
+Messages are used from milestone 14 ([ADR 0025](decisions/0025-commission-messaging.md)). A message's side is derived from its sender: the commission's client, or else the studio. `read_at` is set when the other side opens the thread or replies. Account deletion removes the threads on the client's commissions.
 
 ### charities, donations
 

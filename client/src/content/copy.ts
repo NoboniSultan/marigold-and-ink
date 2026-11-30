@@ -69,6 +69,14 @@ export const COPY = {
   },
   // The Privacy page's text is in content/privacy.md (the owner's policy, in Markdown).
   /** The shop (milestone 12a). Products themselves are written by the owner in the admin. */
+  /** A commission's message thread (milestone 14), in the owner's words (2026-11-29). */
+  messages: {
+    heading: 'Messages',
+    empty: 'Have a question about your commission? Send me a message here.',
+    label: 'Your message',
+    send: 'Send',
+    closed: 'This request is closed, so you can read these messages but not reply.',
+  },
   shop: {
     title: 'Shop',
     intro: 'PLACEHOLDER: one or two lines introducing the shop.',

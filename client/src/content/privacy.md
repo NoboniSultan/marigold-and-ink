@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Effective Date:** November 23, 2026  
-**Last Updated:** November 26, 2026
+**Last Updated:** November 29, 2026
 
 At **Marigold & Ink** ("we," "our," or "us"), we believe that creating art is a personal experience, and respecting your privacy is part of that experience.
 
@@ -103,6 +103,10 @@ To deliver your order, your shipping address is also shared with the selected sh
 We use Resend to send shipping-related email notifications, including updates when your order ships and when it is marked as delivered. These emails may include your order details and tracking information.
 
 If you delete your account, your name and street address are removed from your account records. However, shipping or transaction information already shared with Shippo may remain subject to Shippo's own retention practices and privacy policy.
+
+### G. Messages
+
+When you message us about a commission, the messages are stored with that commission so we can both refer back to them. Only you and the studio can read them. They are not included in our emails, and they are deleted if you delete your account.
 
 ## 2. How We Use Your Information
 
@@ -283,6 +287,7 @@ The following information is removed:
 - Any pending email verification code associated with your account.
 - Your active sessions.
 - Your commission notes.
+- The messages about your commissions, from you and from us.
 
 Your existing commission and payment records remain in our database for business and financial recordkeeping purposes. These records are associated with a generic "Deleted user" label instead of your original account identity.
 

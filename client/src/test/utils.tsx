@@ -23,6 +23,19 @@ export interface Call {
 }
 
 /**
+ * Commission pages show a message thread (milestone 14): unless a test answers these
+ * itself, the thread is empty and nothing is unread.
+ */
+function noMessages(call: Call): MockResponse | undefined {
+  if (call.method !== 'GET') return undefined;
+  if (/^\/commissions\/\d+\/messages$/.test(call.path)) {
+    return { body: { data: [], meta: { page: 1, pageSize: 100, total: 0, canReply: true } } };
+  }
+  if (call.path === '/messages/unread') return { body: { data: { total: 0, byCommission: [] } } };
+  return undefined;
+}
+
+/**
  * Replaces fetch with a fake API. `handler` returns a response for a request, or undefined
  * for a 404. Every call is recorded, so tests can check what the page asked the API for.
  */
@@ -38,10 +51,11 @@ export function mockApi(handler: (call: Call) => MockResponse | undefined) {
       headers: new Headers(init.headers),
     };
     calls.push(call);
-    const response = handler(call) ?? {
-      status: 404,
-      body: { error: { code: 'ROUTE_NOT_FOUND', message: 'Not found' } },
-    };
+    const response = handler(call) ??
+      noMessages(call) ?? {
+        status: 404,
+        body: { error: { code: 'ROUTE_NOT_FOUND', message: 'Not found' } },
+      };
     const status = response.status ?? 200;
     return new Response(status === 204 ? null : JSON.stringify(response.body), {
       status,

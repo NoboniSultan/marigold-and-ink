@@ -92,6 +92,13 @@ export default defineConfig({
           functions: 100,
           lines: 100,
         },
+        // Messaging rules (milestone 14).
+        'src/modules/messages/messages.rules.ts': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
         'src/modules/commissions/commissions.emailRules.ts': {
           statements: 100,
           branches: 100,

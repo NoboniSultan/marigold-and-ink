@@ -12,6 +12,7 @@ import { ErrorMessage, Loading } from '../components/Loading.tsx';
 import { useCountdown } from '../hooks/useCountdown.ts';
 import buttonStyles from '../components/Button.module.css';
 import { STATUS_TEXT } from '../features/commissions/statusText.ts';
+import { UnreadBadge, useUnreadByCommission } from '../features/messages/UnreadBadge.tsx';
 import styles from './SimplePage.module.css';
 
 /** The signed-in user's account: details, email, commissions, password, data, and deletion. */
@@ -320,6 +321,7 @@ function OrdersSection() {
 
 function CommissionsSection() {
   const commissions = useMyCommissions();
+  const unreadFor = useUnreadByCommission();
 
   return (
     <section className={styles.section} aria-labelledby="commissions-heading">
@@ -342,6 +344,7 @@ function CommissionsSection() {
               <li key={c.id}>
                 <Link to={`/commissions/${c.id}`}>Request #{c.id}</Link>: {c.size} {c.medium}.{' '}
                 {STATUS_TEXT[c.status]}
+                <UnreadBadge count={unreadFor(c.id)} />
               </li>
             ))}
           </ul>

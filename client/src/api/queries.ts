@@ -10,6 +10,7 @@ import {
   accountApi,
   adminApi,
   filesApi,
+  messagesApi,
   givingApi,
   artworksApi,
   authApi,
@@ -41,6 +42,8 @@ export const queryKeys = {
   providers: ['auth-providers'] as const,
   files: (commissionId: number) => ['files', commissionId] as const,
   shipping: (commissionId: number) => ['shipping', commissionId] as const,
+  messages: (commissionId: number) => ['messages', commissionId] as const,
+  unreadMessages: ['messages', 'unread'] as const,
   // The admin screens. Everything under 'admin' is refreshed together after a change.
   admin: ['admin'] as const,
   adminCommissions: (filters: { page: number; status?: string }) =>
@@ -322,6 +325,29 @@ export function useCommissionFiles(commissionId: number) {
     queryFn: ({ signal }) => filesApi.list(commissionId, signal),
     staleTime: 0,
     refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** How often an open thread, and the unread counts, are refreshed (there's no live connection). */
+export const MESSAGES_REFRESH_MS = 30_000;
+
+/** A commission's thread (milestone 14): refreshed every 30 seconds and on returning to the tab. */
+export function useMessages(commissionId: number) {
+  return useQuery({
+    queryKey: queryKeys.messages(commissionId),
+    queryFn: ({ signal }) => messagesApi.list(commissionId, signal),
+    refetchInterval: MESSAGES_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** The signed-in user's unread messages, per commission (for the lists' badges). */
+export function useUnreadMessages() {
+  return useQuery({
+    queryKey: queryKeys.unreadMessages,
+    queryFn: ({ signal }) => messagesApi.unread(signal),
+    refetchInterval: MESSAGES_REFRESH_MS,
     refetchOnWindowFocus: true,
   });
 }

@@ -14,7 +14,7 @@ What personal data the site collects, where it goes, and how long it stays, take
 | Google account ID (`sub`) and Google email | Google sign-in | Only the ID, email, "email verified" flag, and name are read. No profile photo. |
 | Role, email-verified date, created/updated dates | The app | |
 
-**Self-service** (the account page, `/account`): see your details and commissions, change your name, password, and **email address** (confirmed by a code sent to the new address; the old address is told), **download your data** (a JSON file of the account and each commission with its history, quote, and payments), and **delete the account**. A forgotten password is reset with a code emailed to the account's address (`/forgot-password`; [ADR 0014](decisions/0014-password-reset-and-email-change.md)). Deletion anonymizes it ([ADR 0012](decisions/0012-account-deletion-by-anonymization.md)): email, name, password, Google link, pending sign-up code, sessions, and commission notes are removed; the commission and payment records stay as "Deleted user" for the shop's accounts. Not removed: status-change reasons the client typed (the history is append-only), Stripe's own copy of the email on payments, and database backups until they expire. Deletion is refused while a paid commission is in progress.
+**Self-service** (the account page, `/account`): see your details and commissions, change your name, password, and **email address** (confirmed by a code sent to the new address; the old address is told), **download your data** (a JSON file of the account and each commission with its history, quote, payments, and messages), and **delete the account**. A forgotten password is reset with a code emailed to the account's address (`/forgot-password`; [ADR 0014](decisions/0014-password-reset-and-email-change.md)). Deletion anonymizes it ([ADR 0012](decisions/0012-account-deletion-by-anonymization.md)): email, name, password, Google link, pending sign-up code, sessions, commission notes, and the message threads on their commissions are removed; the commission and payment records stay as "Deleted user" for the shop's accounts. Not removed: status-change reasons the client typed (the history is append-only), Stripe's own copy of the email on payments, and database backups until they expire. Deletion is refused while a paid commission is in progress.
 
 **The admin screens** (`/admin`, milestone 9) show the owner each commission's client name and email, alongside the commission. The monthly report and its CSV contain only totals: no names, emails, or commission details.
 
@@ -69,6 +69,12 @@ What personal data the site collects, where it goes, and how long it stays, take
 - **Commission emails** (milestone 13): the client is emailed through Resend when their quote is ready, their deposit arrives, work starts, the final payment is due, it's paid, and if it's canceled or refunded. The owner is emailed about new requests, revisions asked for, cancellations, and payments, with the client's name.
 - Sign-up and login codes aren't kept here; they're sent at once.
 
+## 3f. Messages (`messages`; milestone 14, [ADR 0025](decisions/0025-commission-messaging.md))
+
+- A thread on each commission between the client and the owner: plain text up to 5,000 characters, who sent it, when, and when the other side read it. Like the notes field, a message can contain anything the client types.
+- Only the commission's client and the admin can read it. The new-message email says a message is waiting and links to it; **the text isn't put in the email or sent to Resend**.
+- Included in the data download. **Deleted with the account**, both sides of each thread on the client's commissions.
+
 ## 4. Payments (`payments`, `processed_webhook_events`)
 
 - **Card details never reach the site.** Clients pay on Stripe's hosted Checkout page.
@@ -108,4 +114,3 @@ All the site's own data is stored in the United States.
 
 ## 8. Not built yet (update this file when they are)
 
-- **Messaging:** the `messages` table exists but is unused.

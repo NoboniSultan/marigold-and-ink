@@ -11,6 +11,7 @@ import { STATUS_TEXT } from '../features/commissions/statusText.ts';
 import styles from './SimplePage.module.css';
 import { formatMoney } from '../features/commissions/money.ts';
 import { ClientFiles } from '../features/files/CommissionFiles.tsx';
+import { MessageThread } from '../features/messages/MessageThread.tsx';
 import { ClientShipping, useShippingCharge } from '../features/shipping/Shipping.tsx';
 
 /** Leaving the site for Stripe's page. An object so tests can replace it. */
@@ -255,6 +256,11 @@ function CommissionStatus({ id }: { id: number }) {
 
       {commission.data.fulfillmentType === 'physical' && <ClientShipping commissionId={id} />}
       <ClientFiles commissionId={id} />
+      <MessageThread
+        commissionId={id}
+        otherName="Marigold & Ink"
+        sectionClassName={styles.section}
+      />
 
       <Details
         commission={commission.data}

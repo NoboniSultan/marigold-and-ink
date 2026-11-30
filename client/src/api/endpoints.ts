@@ -53,6 +53,7 @@ import type {
 } from '@shared/types/user.ts';
 import { API_BASE, request, upload } from './client.ts';
 import type { CommissionFile, FilesResponse } from '@shared/types/files.ts';
+import type { Message, MessagesResponse, UnreadMessages } from '@shared/types/message.ts';
 import type {
   AdminOrder,
   CartLine,
@@ -183,6 +184,27 @@ export const paymentsApi = {
         method: 'POST',
       }),
     ),
+};
+
+/** A commission's message thread (milestone 14). The client and the admin use the same routes. */
+export const messagesApi = {
+  /** The newest messages (up to 100), oldest first. */
+  list: (commissionId: number, signal?: AbortSignal) =>
+    request<MessagesResponse>(`/commissions/${commissionId}/messages`, {
+      query: { pageSize: 100 },
+      signal,
+    }),
+  send: (commissionId: number, body: string) =>
+    data(
+      request<ApiResponse<Message>>(`/commissions/${commissionId}/messages`, {
+        method: 'POST',
+        body: { body },
+      }),
+    ),
+  markRead: (commissionId: number) =>
+    request<void>(`/commissions/${commissionId}/messages/read`, { method: 'POST' }),
+  unread: (signal?: AbortSignal) =>
+    data(request<ApiResponse<UnreadMessages>>('/messages/unread', { signal })),
 };
 
 /** Shipping a physical commission (milestone 11). Prices come from the server, never the page. */
