@@ -50,6 +50,8 @@ export interface Commission {
   quotedTotalCents: number | null;
   depositCents: number | null;
   balanceCents: number | null;
+  /** When the quote stops being payable (ISO date; milestone 13b), or null before one is sent. */
+  quoteExpiresAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

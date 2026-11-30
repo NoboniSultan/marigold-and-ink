@@ -124,6 +124,8 @@ export function createQuotedCommission(overrides = {}) {
     quotedTotalCents: 10000,
     depositCents: 5000,
     balanceCents: 5000,
+    // A quote is payable for 14 days (milestone 13b).
+    quoteExpiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
     ...overrides,
   });
 }

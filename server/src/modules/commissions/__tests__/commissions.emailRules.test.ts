@@ -33,6 +33,7 @@ const EXPECTED: [CommissionStatus | null, CommissionStatus, Actor, string[]][] =
   ['shipped', 'delivered', 'system', ['client:delivered']],
   ['inquiry', 'canceled', 'client', ['owner:canceled_by_client']],
   ['quoted', 'canceled', 'admin', ['client:canceled']],
+  ['quoted', 'canceled', 'system', ['client:quote_expired', 'owner:quote_expired']],
   ['deposit_paid', 'refunded', 'admin', ['client:refunded']],
   ['awaiting_final_payment', 'refunded', 'system', ['client:refunded']],
   ['delivered', 'completed', 'admin', []],

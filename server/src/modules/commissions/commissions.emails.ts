@@ -7,6 +7,7 @@
  *   use the owner's shipping wording (shipping.emails.ts).
  * - To the owner: short alerts with the facts and a link to the admin page.
  */
+import { longDateInBusinessZone } from '../../lib/businessTime.ts';
 import { buildEmail } from '../../lib/emailText.ts';
 import { formatCents } from '../../lib/money.js';
 import type { ClientEmailKind, OwnerEmailKind } from './commissions.emailRules.ts';
@@ -64,6 +65,26 @@ export const COMMISSION_EMAIL_COPY: Record<ClientKind, { subject: string; lines:
       'Your refund has been issued to your original payment method. Please allow the processing time your bank or payment provider needs for it to appear.',
     ],
   },
+  // Milestone 13b (the owner's wording, 2026-11-29). "3 more days" matches
+  // QUOTE_REMINDER_DAYS_BEFORE in reminders.rules.ts: change them together.
+  quote_expiring: {
+    subject: 'Your Marigold & Ink quote expires soon',
+    lines: [
+      "Just a friendly reminder that your quote is valid for 3 more days. If you'd like to go ahead, you can pay the deposit from your commission page to reserve your spot.",
+    ],
+  },
+  quote_expired: {
+    subject: 'Your Marigold & Ink quote has expired',
+    lines: [
+      "Your quote has expired, so this request has been closed. I'd still love to create something for you! You're welcome to submit a new request anytime.",
+    ],
+  },
+  final_payment_reminder: {
+    subject: 'A reminder: your commission is ready',
+    lines: [
+      'Just a friendly reminder that your commission is finished and waiting for you! You can see it and complete the final payment on your commission page.',
+    ],
+  },
 };
 
 export interface CommissionFacts {
@@ -71,6 +92,7 @@ export interface CommissionFacts {
   quotedTotalCents: number | null;
   depositCents: number | null;
   balanceCents: number | null;
+  quoteExpiresAt?: Date | null;
 }
 
 const money = (cents: number | null) => (cents === null ? '' : formatCents(cents));
@@ -83,7 +105,13 @@ function factLines(kind: ClientKind, c: CommissionFacts): string[] {
     case 'deposit_received':
       return [`Deposit paid: ${money(c.depositCents)}`];
     case 'final_payment_due':
+    case 'final_payment_reminder':
       return [`Balance due: ${money(c.balanceCents)}`];
+    case 'quote_expiring':
+      return [
+        ...(c.quoteExpiresAt ? [`Valid until: ${longDateInBusinessZone(c.quoteExpiresAt)}`] : []),
+        `Deposit to start: ${money(c.depositCents)}`,
+      ];
     default:
       return [];
   }
@@ -152,6 +180,16 @@ export function ownerCommissionEmail(kind: OwnerEmailKind, to: string, facts: Ow
         facts.paid === 'deposit'
           ? `${clientName} paid the deposit for ${request} (${money(c.depositCents)}).`
           : `${clientName} paid the balance for ${request} (${money(c.balanceCents)}).`,
+        link,
+      ]);
+    case 'quote_expired':
+      return buildEmail(to, `Quote expired: ${request}`, [
+        `The quote for ${request} (${clientName}) expired without a deposit, so the request was closed. ${clientName} was told and invited to send a new request.`,
+        link,
+      ]);
+    case 'final_payment_overdue':
+      return buildEmail(to, `Final payment still waiting: ${request}`, [
+        `${clientName}'s final payment for ${request} (${money(c.balanceCents)}) has been waiting for 14 days. They've had two reminders.`,
         link,
       ]);
   }

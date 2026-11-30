@@ -420,10 +420,40 @@ describe('commissions', () => {
 
   it('rejects a quoted commission with no price', async () => {
     await expectViolation(
-      createCommission({ status: 'quoted' }),
+      createCommission({ status: 'quoted', quoteExpiresAt: new Date() }),
       CHECK_VIOLATION,
       'commissions_quoted_amounts_present_check',
     );
+  });
+
+  // Milestone 13b: a quote is payable until a set time.
+  it('rejects a quoted commission without its quote expiry', async () => {
+    await expectViolation(
+      createCommission({
+        status: 'quoted',
+        quotedTotalCents: 10000,
+        depositCents: 5000,
+        balanceCents: 5000,
+      }),
+      CHECK_VIOLATION,
+      'commissions_quote_expires_check',
+    );
+  });
+
+  it('records each reminder once per commission', async () => {
+    const commission = await createCommission();
+    const remind = (kind) =>
+      pool.query('INSERT INTO commission_reminders (commission_id, kind) VALUES ($1, $2)', [
+        commission.id,
+        kind,
+      ]);
+    await expect(remind('quote_expiring')).resolves.toBeDefined();
+    await expectViolation(
+      remind('quote_expiring'),
+      UNIQUE_VIOLATION,
+      'commission_reminders_commission_kind_key',
+    );
+    await expectViolation(remind('nudge'), CHECK_VIOLATION, 'commission_reminders_kind_check');
   });
 
   it('rejects shipping states for digital-only work', async () => {

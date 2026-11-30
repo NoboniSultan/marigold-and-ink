@@ -15,10 +15,19 @@ export type ClientEmailKind =
   | 'shipped'
   | 'delivered'
   | 'canceled'
-  | 'refunded';
+  | 'refunded'
+  // Milestone 13b: quote expiry and reminders
+  | 'quote_expiring'
+  | 'quote_expired'
+  | 'final_payment_reminder';
 
 export type OwnerEmailKind =
-  'requested' | 'revision_requested' | 'canceled_by_client' | 'payment_received';
+  | 'requested'
+  | 'revision_requested'
+  | 'canceled_by_client'
+  | 'payment_received'
+  | 'quote_expired'
+  | 'final_payment_overdue';
 
 export type CommissionEmail =
   { to: 'client'; kind: ClientEmailKind } | { to: 'owner'; kind: OwnerEmailKind };
@@ -59,6 +68,8 @@ export function commissionEmails(
         ? [client('files_ready'), owner('payment_received')]
         : [client('delivered')];
     case 'canceled':
+      // The system only ever cancels a request whose quote expired (milestone 13b).
+      if (actor === 'system') return [client('quote_expired'), owner('quote_expired')];
       return actor === 'client' ? [owner('canceled_by_client')] : [client('canceled')];
     case 'refunded':
       return [client('refunded')];

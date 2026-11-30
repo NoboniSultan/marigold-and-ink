@@ -3,10 +3,21 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
-## [Unreleased]
+## [0.19.0] - 2026-11-29 (Milestone 13b: quote expiry and reminders)
+
+### Added
+
+- **Quote expiry** ([ADR 0024](docs/decisions/0024-quote-expiry-and-reminders.md)): a quote is payable for 14 days from when it's sent, as the terms say. The commission page shows "Quote valid until …".
+  - The deposit page refuses an expired quote (409 `QUOTE_EXPIRED`), and a page opened near the deadline closes with the quote.
+  - An hourly sweep closes a request whose quote expired; the system cancels it. The client is invited to send a new request, and the owner is told.
+  - Quotes already out when this was deployed got 14 days from the deploy.
+- **Reminders** (the owner's wording), each sent once (`commission_reminders`):
+  - the client is reminded 3 days before a quote expires;
+  - a final payment left waiting gets a reminder after 7 days and again after 14, when the owner is alerted too.
 
 ### Changed
 
+- The state machine lets the system cancel a quoted commission (only when its quote expired).
 - The commission emails to clients have the owner's wording (2026-11-29), so they're now sent in production.
 - The privacy policy says Resend also sends commission emails, and that the site keeps a copy of each until it's sent and for up to 30 days after.
 

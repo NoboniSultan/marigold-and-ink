@@ -91,7 +91,12 @@ describe('emails to the client', () => {
       toStatus: 'quoted',
       actor: { type: 'admin', userId: owner.id },
       via: 'quote',
-      extraChanges: { quotedTotalCents: 17001, depositCents: 6800, balanceCents: 10201 },
+      extraChanges: {
+        quotedTotalCents: 17001,
+        depositCents: 6800,
+        balanceCents: 10201,
+        quoteExpiresAt: new Date(Date.now() + 14 * 86_400_000),
+      },
     });
     await app.locals.sendEmails();
 

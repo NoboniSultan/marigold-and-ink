@@ -43,6 +43,18 @@ import type { PoolClient } from 'pg';
 export const CHECKOUT_TTL_MINUTES = 60;
 /** An open page is only reused if it still has this long left, so it can't expire mid-payment. */
 const REUSE_MARGIN_MS = 10 * 60_000;
+/** Stripe's shortest page. */
+const MIN_CHECKOUT_MS = 30 * 60_000;
+
+/**
+ * When a new payment page closes: an hour from now, but a deposit page closes with its quote
+ * (milestone 13b), or after Stripe's 30-minute minimum if that's later.
+ */
+function checkoutExpiry(quoteExpiresAt: Date | null, now: Date): Date {
+  const hour = new Date(now.getTime() + CHECKOUT_TTL_MINUTES * 60_000);
+  if (!quoteExpiresAt || quoteExpiresAt >= hour) return hour;
+  return new Date(Math.max(quoteExpiresAt.getTime(), now.getTime() + MIN_CHECKOUT_MS));
+}
 
 interface SessionUser {
   id: number;
@@ -109,6 +121,15 @@ export async function startCheckout(
         { code: 'PAYMENT_NOT_ALLOWED', details: { status: commission.status, type } },
       );
     }
+    // A quote is payable for 14 days (the terms of service; milestone 13b). Only the deposit
+    // pays a quote; a quoted commission always has its expiry (commissions_quote_expires_check).
+    const now = new Date();
+    const quoteExpiresAt: Date | null = type === 'deposit' ? commission.quoteExpiresAt : null;
+    if (quoteExpiresAt && quoteExpiresAt <= now) {
+      throw new ConflictError('This quote has expired. Please submit a new request.', {
+        code: 'QUOTE_EXPIRED',
+      });
+    }
     const stageCents: number | null = commission[stage.amount];
     if (!stageCents || stageCents <= 0) {
       throw new BusinessRuleError(`There is no ${stage.label.toLowerCase()} to pay`, {
@@ -166,7 +187,7 @@ export async function startCheckout(
           customerEmail: user.email,
           successUrl: `${returnTo}?payment=success`,
           cancelUrl: `${returnTo}?payment=cancelled`,
-          expiresAt: new Date(Date.now() + CHECKOUT_TTL_MINUTES * 60_000),
+          expiresAt: checkoutExpiry(quoteExpiresAt, now),
         },
         { idempotencyKey: `checkout-payment-${payment.id}` },
       ),
@@ -326,6 +347,18 @@ export async function refund(
     }
     return toPublicPayment(updated, true);
   });
+}
+
+/**
+ * Whether the commission's deposit page is still open and payable (the reminder sweep waits
+ * for it to close before ending an expired quote). A page past its time counts as closed,
+ * even if Stripe's "expired" webhook never arrived.
+ */
+export async function hasOpenDepositPage(
+  commissionId: number,
+  { client, now = new Date() }: { client: PoolClient; now?: Date },
+) {
+  return (await paymentsRepository.findOpenCheckout(commissionId, 'deposit', now, client)) !== null;
 }
 
 /**

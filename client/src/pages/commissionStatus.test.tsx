@@ -27,6 +27,7 @@ function commission(status: CommissionStatus, overrides: Partial<CommissionDetai
     quotedTotalCents: 10000,
     depositCents: 4000,
     balanceCents: 6000,
+    quoteExpiresAt: status === 'quoted' ? '2026-12-06T17:00:00.000Z' : null,
     createdAt: '2026-11-22T00:00:00.000Z',
     updatedAt: '2026-11-22T00:00:00.000Z',
     availableTransitions: [],
@@ -94,6 +95,9 @@ describe('Commission page', () => {
     expect(screen.getByRole('heading', { name: 'Request #12' })).toBeInTheDocument();
     expect(screen.getByText('$100.00')).toBeInTheDocument(); // total; deposit and balance too
     expect(screen.getByText('graphite')).toBeInTheDocument();
+    // Milestone 13b: a quote is payable for 14 days.
+    expect(screen.getByText('Quote valid until')).toBeInTheDocument();
+    expect(screen.getByText('December 6, 2026')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Pay deposit ($40.00)' }));
 

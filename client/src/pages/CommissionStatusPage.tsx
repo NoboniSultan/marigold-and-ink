@@ -115,6 +115,16 @@ function Details({
             <dd>{money(commission.balanceCents ?? 0)}</dd>
           </>
         )}
+        {commission.status === 'quoted' && commission.quoteExpiresAt && (
+          <>
+            <dt>Quote valid until</dt>
+            <dd>
+              {new Date(commission.quoteExpiresAt).toLocaleDateString('en-US', {
+                dateStyle: 'long',
+              })}
+            </dd>
+          </>
+        )}
       </dl>
 
       {payments.length > 0 && (

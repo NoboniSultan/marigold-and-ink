@@ -85,6 +85,13 @@ export default defineConfig({
       thresholds: {
         lines: 90,
         branches: 85,
+        // Quote expiry and reminder timing (milestone 13b).
+        'src/modules/reminders/reminders.rules.ts': {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
+        },
         'src/modules/commissions/commissions.emailRules.ts': {
           statements: 100,
           branches: 100,
