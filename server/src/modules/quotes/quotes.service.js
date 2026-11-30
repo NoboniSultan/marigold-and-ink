@@ -1,4 +1,5 @@
 import * as quotesRepository from './quotes.repository.js';
+import { quoteExpiresAt } from '../reminders/reminders.rules.ts';
 import * as commissionsService from '../commissions/commissions.service.js';
 import * as pricingService from '../pricing/pricing.service.js';
 import { calculateQuote } from '../pricing/pricing.engine.ts';
@@ -107,7 +108,13 @@ export async function sendQuote(commissionId, admin) {
           totalCents: quotedTotalCents,
           depositPercent: config.depositPercent,
         },
-        extraChanges: { quotedTotalCents, depositCents, balanceCents },
+        // Payable for 14 days (the terms of service; milestone 13b).
+        extraChanges: {
+          quotedTotalCents,
+          depositCents,
+          balanceCents,
+          quoteExpiresAt: quoteExpiresAt(quote.sentAt),
+        },
       },
       { client },
     );

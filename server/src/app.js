@@ -19,6 +19,7 @@ import { stripeWebhook } from './modules/payments/payments.controller.ts';
 import { expireOpenCheckouts } from './modules/payments/payments.service.ts';
 import { requestPendingTrees } from './modules/giving/giving.service.ts';
 import { purgeOldEmails, sendDueEmails } from './modules/notifications/notifications.service.ts';
+import { runReminders } from './modules/reminders/reminders.service.ts';
 import { purgeExpiredFiles } from './modules/files/files.service.ts';
 import { shippoWebhookRouter } from './modules/shipping/shipping.routes.ts';
 import { shopPhotosRouter } from './modules/shop/shop.routes.ts';
@@ -73,6 +74,12 @@ export function createApp({
   // change that queued emails has committed; server.js also runs it every minute (retries).
   // Never throws.
   app.locals.sendEmails = () => sendDueEmails(adapters.email);
+  // Quote expiry and reminders (milestone 13b); server.js runs it hourly. Never throws.
+  app.locals.runReminders = () =>
+    runReminders().then(async (result) => {
+      await app.locals.sendEmails();
+      return result;
+    });
   // Deletes emails sent or given up on 30 days ago; server.js runs it daily.
   app.locals.purgeOldEmails = () => purgeOldEmails();
   // Deletes files whose keeping period is over (ADR 0016); server.js runs it daily.

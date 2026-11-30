@@ -10,7 +10,7 @@ import { BusinessRuleError, NotFoundError } from '../../errors/index.js';
 import { assertCanAccessOwnedResource } from '../../lib/authorization.js';
 import { toLimitOffset, toPageMeta } from '../../lib/pagination.js';
 import { config } from '../../config/env.js';
-import { queueCommissionEmails } from './commissions.notifications.ts';
+import { queueCommissionEmails, queueReminderEmails } from './commissions.notifications.ts';
 
 function notFound() {
   return new NotFoundError('Commission not found', { code: 'COMMISSION_NOT_FOUND' });
@@ -211,4 +211,41 @@ export async function applyTransition(
   };
 
   return client ? run(client) : withTransaction(run);
+}
+
+// --- Reminders (milestone 13b; the reminders module runs the sweep) ---
+
+/** Quoted commissions whose quote expires by `before`. */
+export function listQuotedExpiringBy(before) {
+  return commissionsRepository.listQuotedExpiringBy(before);
+}
+
+/** Commissions waiting for their final payment since before `since`, with `awaitingSince`. */
+export function listAwaitingFinalPaymentSince(since) {
+  return commissionsRepository.listAwaitingFinalPaymentSince(since);
+}
+
+/** The reminders already sent for a commission. */
+export function listReminderKinds(commissionId, { client }) {
+  return commissionsRepository.listReminderKinds(commissionId, client);
+}
+
+/**
+ * Records the reminders in `record` and queues the emails for `send`, in the caller's
+ * transaction. If `send` was already recorded (another sweep got there first), nothing is
+ * queued, so a reminder is never sent twice.
+ *
+ * @param {Awaited<ReturnType<typeof lockCommission>>} commission
+ * @param {('quote_expiring' | 'final_payment_1' | 'final_payment_2')[]} record
+ * @param {'quote_expiring' | 'final_payment_1' | 'final_payment_2'} send
+ * @param {import('pg').PoolClient} client
+ */
+export async function sendReminder(commission, record, send, client) {
+  let fresh = false;
+  for (const kind of record) {
+    const inserted = await commissionsRepository.insertReminder(commission.id, kind, client);
+    if (kind === send) fresh = inserted;
+  }
+  if (fresh) await queueReminderEmails(commission, send, client);
+  return fresh;
 }

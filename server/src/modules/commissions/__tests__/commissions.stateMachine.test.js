@@ -15,7 +15,7 @@ import { BusinessRuleError, ConflictError, ForbiddenError } from '../../../error
 const EXPECTED = {
   'inquiry>quoted': { actors: ['admin'], via: 'quote' },
   'inquiry>canceled': { actors: ['client', 'admin'] },
-  'quoted>canceled': { actors: ['client', 'admin'] },
+  'quoted>canceled': { actors: ['client', 'admin', 'system'] },
   'quoted>deposit_paid': { actors: ['system'] },
   'deposit_paid>in_progress': { actors: ['admin'] },
   'deposit_paid>refunded': { actors: ['admin', 'system'], via: 'refund' },

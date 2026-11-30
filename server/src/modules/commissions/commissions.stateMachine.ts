@@ -129,7 +129,8 @@ const deliveredAsFiles: Guard = (commission) => {
 const TRANSITION_TABLE = [
   { from: 'inquiry', to: 'quoted', actors: ['admin'], via: 'quote' },
   { from: 'inquiry', to: 'canceled', actors: ['client', 'admin'] },
-  { from: 'quoted', to: 'canceled', actors: ['client', 'admin'] },
+  // The system closes a request whose quote expired (milestone 13b).
+  { from: 'quoted', to: 'canceled', actors: ['client', 'admin', 'system'] },
   { from: 'quoted', to: 'deposit_paid', actors: ['system'] },
   { from: 'deposit_paid', to: 'in_progress', actors: ['admin'] },
   { from: 'deposit_paid', to: 'refunded', actors: ['admin', 'system'], via: 'refund' },

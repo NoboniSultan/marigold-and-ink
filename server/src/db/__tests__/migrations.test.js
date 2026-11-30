@@ -14,6 +14,7 @@ const EXPECTED_TABLES = [
   'auth_identities',
   'charities',
   'commission_events',
+  'commission_reminders',
   'commissions',
   'donations',
   'email_outbox',

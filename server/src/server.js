@@ -12,6 +12,8 @@ const TRACKING_CHECK_MS = 24 * 60 * 60 * 1000;
 const ORDER_SWEEP_MS = 5 * 60 * 1000;
 /** How often the email outbox is checked for retries (ADR 0023); also once at startup. */
 const EMAIL_SEND_MS = 60 * 1000;
+/** How often quotes are checked for expiry and reminders are sent (13b); also at startup. */
+const REMINDERS_MS = 60 * 60 * 1000;
 /** How often old emails are deleted from the outbox; also once at startup. */
 const EMAIL_PURGE_MS = 24 * 60 * 60 * 1000;
 
@@ -38,6 +40,9 @@ const server = app.listen(config.port, () => {
   setInterval(() => app.locals.sendEmails(), EMAIL_SEND_MS).unref();
   app.locals.purgeOldEmails();
   setInterval(() => app.locals.purgeOldEmails(), EMAIL_PURGE_MS).unref();
+  // Quotes past their 14 days close, and reminders go out (milestone 13b). Never throws.
+  app.locals.runReminders();
+  setInterval(() => app.locals.runReminders(), REMINDERS_MS).unref();
 });
 
 /**

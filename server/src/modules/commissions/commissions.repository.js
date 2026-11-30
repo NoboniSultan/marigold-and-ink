@@ -2,7 +2,7 @@ import { pool } from '../../db/pool.js';
 
 const COLUMNS = `id, client_id, size, medium, subject_count, fulfillment_type, is_rush, notes,
   status, revision_count, revision_limit, quoted_total_cents, deposit_cents, balance_cents,
-  created_at, updated_at`;
+  quote_expires_at, created_at, updated_at`;
 
 const EVENT_COLUMNS = `id, commission_id, from_status, to_status, actor_type, actor_user_id,
   reason, metadata, created_at`;
@@ -24,6 +24,8 @@ function toCommission(row) {
     quotedTotalCents: row.quoted_total_cents,
     depositCents: row.deposit_cents,
     balanceCents: row.balance_cents,
+    // When the current quote stops being payable (milestone 13b); null until one is sent.
+    quoteExpiresAt: row.quote_expires_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -110,6 +112,7 @@ const UPDATABLE = {
   quotedTotalCents: 'quoted_total_cents',
   depositCents: 'deposit_cents',
   balanceCents: 'balance_cents',
+  quoteExpiresAt: 'quote_expires_at',
 };
 
 /** A client's commissions, oldest first, locked for the rest of the transaction. */
@@ -194,4 +197,58 @@ export async function milestoneTimes(commissionIds, client = pool) {
     paidInFullAt: row.paid_in_full_at,
     endedAt: row.ended_at,
   }));
+}
+
+// --- The reminder sweep (milestone 13b) ---
+
+/** Quoted commissions whose quote expires by `before`: due a reminder, or expired. */
+export async function listQuotedExpiringBy(before, client = pool) {
+  const { rows } = await client.query(
+    `SELECT ${COLUMNS} FROM commissions
+      WHERE status = 'quoted' AND quote_expires_at <= $1
+      ORDER BY quote_expires_at, id`,
+    [before],
+  );
+  return rows.map(toCommission);
+}
+
+/**
+ * Commissions waiting for their final payment since before `since`, with when they started
+ * waiting (their latest move to awaiting_final_payment).
+ */
+export async function listAwaitingFinalPaymentSince(since, client = pool) {
+  const { rows } = await client.query(
+    `SELECT ${COLUMNS.split(',')
+      .map((c) => `c.${c.trim()}`)
+      .join(', ')}, e.created_at AS awaiting_since
+       FROM commissions c
+       JOIN LATERAL (
+         SELECT created_at FROM commission_events
+          WHERE commission_id = c.id AND to_status = 'awaiting_final_payment'
+          ORDER BY id DESC LIMIT 1
+       ) e ON true
+      WHERE c.status = 'awaiting_final_payment' AND e.created_at <= $1
+      ORDER BY c.id`,
+    [since],
+  );
+  return rows.map((row) => ({ ...toCommission(row), awaitingSince: row.awaiting_since }));
+}
+
+/** The reminders already sent for a commission. */
+export async function listReminderKinds(commissionId, client = pool) {
+  const { rows } = await client.query(
+    'SELECT kind FROM commission_reminders WHERE commission_id = $1 ORDER BY id',
+    [commissionId],
+  );
+  return rows.map((row) => row.kind);
+}
+
+/** Records a reminder; false if it was already recorded (so it's never sent twice). */
+export async function insertReminder(commissionId, kind, client = pool) {
+  const { rowCount } = await client.query(
+    `INSERT INTO commission_reminders (commission_id, kind) VALUES ($1, $2)
+     ON CONFLICT ON CONSTRAINT commission_reminders_commission_kind_key DO NOTHING`,
+    [commissionId, kind],
+  );
+  return rowCount === 1;
 }

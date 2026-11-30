@@ -225,6 +225,9 @@ describe('POST /commissions/:id/quote/send', () => {
       depositCents: 6_800,
       balanceCents: 10_201,
     });
+    // Payable for 14 days from when it was sent (the terms; milestone 13b).
+    const { quoteExpiresAt } = res.body.data.commission;
+    expect(new Date(quoteExpiresAt) - new Date(res.body.data.quote.sentAt)).toBe(14 * 86_400_000);
     expect(res.body.data.quote).toMatchObject({
       id: draft.data.id,
       status: 'sent',

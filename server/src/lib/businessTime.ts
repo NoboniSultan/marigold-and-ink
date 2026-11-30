@@ -15,3 +15,11 @@ export function monthInBusinessZone(now = new Date()): { year: number; month: st
   const month = todayInBusinessZone(now).slice(0, 7);
   return { year: Number(month.slice(0, 4)), month };
 }
+
+/** A date as people read it ("December 12, 2026"), in the shop's time zone. */
+export function longDateInBusinessZone(date: Date): string {
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'long',
+    timeZone: BUSINESS_TIME_ZONE,
+  }).format(date);
+}
