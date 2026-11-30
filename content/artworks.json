@@ -32,8 +32,8 @@
     },
     {
       "image": "i-stay-i-pray",
-      "slug": "i-stay-i-pray",
-      "title": "I Stay I Pray",
+      "slug": "digital-betrayal",
+      "title": "Digital Betrayal",
       "category": "portraits",
       "medium": "mixed media: pencil drawing with digital work",
       "year": null,
@@ -62,8 +62,8 @@
     },
     {
       "image": "two-faces",
-      "slug": "two-faces",
-      "title": "Two Faces",
+      "slug": "abhiman",
+      "title": "Abhiman",
       "category": "portraits",
       "medium": "acrylic and ink on canvas",
       "year": null,
@@ -72,8 +72,8 @@
     },
     {
       "image": "img-0177",
-      "slug": "img-0177",
-      "title": "Untitled",
+      "slug": "mrinalini",
+      "title": "Mrinalini",
       "category": "portraits",
       "medium": null,
       "published": true
@@ -124,8 +124,8 @@
     },
     {
       "image": "clay-2",
-      "slug": "clay-2",
-      "title": "Clay 2",
+      "slug": "roots",
+      "title": "Roots",
       "category": "explorations",
       "medium": "clay",
       "sketchbook": false,
@@ -138,7 +138,7 @@
       "category": "explorations",
       "medium": "clay",
       "sketchbook": false,
-      "published": true
+      "published": false
     },
     {
       "image": "clay-mask-with-henna-mixed-media",
@@ -214,8 +214,8 @@
     },
     {
       "image": "old-work-1",
-      "slug": "old-work-1",
-      "title": "Untitled 1",
+      "slug": "madhabilata",
+      "title": "Madhabilata",
       "category": "portraits",
       "medium": null,
       "sketchbook": false,
@@ -223,48 +223,48 @@
     },
     {
       "image": "old-work-2",
-      "slug": "old-work-2",
-      "title": "Untitled 2",
+      "slug": "rekha",
+      "title": "Rekha",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "old-work-3-frida",
-      "slug": "old-work-3-frida",
-      "title": "Untitled 3",
+      "slug": "frida-kahlo",
+      "title": "Frida Kahlo",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "old-work-4",
-      "slug": "old-work-4",
-      "title": "Untitled 4",
+      "slug": "bonolota",
+      "title": "Bonolota",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "old-work-5",
-      "slug": "old-work-5",
-      "title": "Untitled 5",
+      "slug": "audrey-hepburn",
+      "title": "Audrey Hepburn",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "old-work-6",
-      "slug": "old-work-6",
-      "title": "Untitled 6",
+      "slug": "anabrita",
+      "title": "Anabrita",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "old-work-7",
-      "slug": "old-work-7",
-      "title": "Untitled 7",
+      "slug": "nandini",
+      "title": "Nandini",
       "category": "portraits",
       "medium": null,
       "published": true
@@ -279,8 +279,8 @@
     },
     {
       "image": "pet-portrait-in-ink",
-      "slug": "pet-portrait-in-ink",
-      "title": "Pet Portrait in Ink",
+      "slug": "olive",
+      "title": "Olive",
       "category": "portraits",
       "medium": "ink",
       "monochrome": true,
@@ -289,40 +289,40 @@
     },
     {
       "image": "portrait-example-2",
-      "slug": "portrait-example-2",
-      "title": "Portrait Example 2",
+      "slug": "betrayal",
+      "title": "Betrayal",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "portrait-example",
-      "slug": "portrait-example",
-      "title": "Portrait Example",
+      "slug": "rimjhim",
+      "title": "Rimjhim",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "portrait-sewn",
-      "slug": "portrait-sewn",
-      "title": "Portrait Sewn",
+      "slug": "once-upon-a-time",
+      "title": "Once Upon a Time",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "sketch1",
-      "slug": "sketch1",
-      "title": "Sketch 1",
+      "slug": "paaner-adda",
+      "title": "Paaner Adda",
       "category": "portraits",
       "medium": null,
       "published": true
     },
     {
       "image": "unfinished-work",
-      "slug": "unfinished-work",
-      "title": "Unfinished Work",
+      "slug": "hemikrania",
+      "title": "Hemikrania",
       "category": "portraits",
       "medium": null,
       "published": true

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [Unreleased]
+
+### Changed
+
+- **Gallery titles** (the owner's, 2026-11-29): 17 works that were untitled or had working names now have their real titles, and their web addresses follow (for example `/gallery/frida-kahlo`). *Clay Book* is hidden from the gallery (unpublished, so it can come back).
+
 ## [0.19.0] - 2026-11-29 (Milestone 13b: quote expiry and reminders)
 
 ### Added
