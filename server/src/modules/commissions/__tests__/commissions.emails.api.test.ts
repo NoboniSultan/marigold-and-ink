@@ -95,12 +95,7 @@ describe('emails to the client', () => {
     });
     await app.locals.sendEmails();
 
-    expect(sent()).toEqual([
-      [
-        client.email,
-        'PLACEHOLDER: subject of the "your quote is ready" (pay the deposit to start) email',
-      ],
-    ]);
+    expect(sent()).toEqual([[client.email, 'Your Marigold & Ink quote is ready!']]);
     expect(email.sent[0]!.text).toContain('Total: $170.01');
     expect(email.sent[0]!.text).toContain('Deposit to start: $68.00');
     expect(email.sent[0]!.text).toContain(`/commissions/${commission.id}`);
@@ -117,7 +112,7 @@ describe('emails to the client', () => {
     await postWebhook(app, checkoutCompleted({ sessionId, amountCents: 5000 }));
 
     expect(sent()).toEqual([
-      [user.email, 'PLACEHOLDER: subject of the "deposit received" email'],
+      [user.email, 'Your deposit is in. Thank you!'],
       [owner.email, `Payment received: request #${commission.id}`],
     ]);
     expect(email.sent[0]!.text).toContain('Deposit paid: $50.00');
@@ -141,10 +136,7 @@ describe('emails to the client', () => {
     await postWebhook(app, checkoutCompleted({ sessionId, amountCents: 5000 }));
 
     expect(sent()).toEqual([
-      [
-        user.email,
-        'PLACEHOLDER: subject of the "paid in full, your files are ready to download" email',
-      ],
+      [user.email, 'Your files are ready to download!'],
       [owner.email, `Payment received: request #${commission.id}`],
     ]);
     expect(email.sent[1]!.text).toContain('paid the balance');
@@ -173,9 +165,7 @@ describe('emails to the client', () => {
 
     await transition(admin, commission.id, 'canceled', 'Fully booked');
 
-    expect(sent()).toEqual([
-      [client.email, 'PLACEHOLDER: subject of the "your commission was canceled" email'],
-    ]);
+    expect(sent()).toEqual([[client.email, 'Your Marigold & Ink commission has been canceled']]);
   });
 
   it('never emails an account that was deleted', async () => {
