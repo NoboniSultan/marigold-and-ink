@@ -326,6 +326,14 @@
       "category": "portraits",
       "medium": null,
       "published": true
+    },
+    {
+      "image": "handpainted-sunglasses",
+      "slug": "handpainted-sunglasses",
+      "title": "Hand-Painted Sunglasses",
+      "category": "explorations",
+      "medium": null,
+      "published": true
     }
   ]
 }

@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 - **Gallery titles** (the owner's, 2026-11-29): 17 works that were untitled or had working names now have their real titles, and their web addresses follow (for example `/gallery/frida-kahlo`). *Clay Book* is hidden from the gallery (unpublished, so it can come back).
 
+### Added
+
+- *Hand-Painted Sunglasses* in the gallery (explorations).
+
 ## [0.19.0] - 2026-11-29 (Milestone 13b: quote expiry and reminders)
 
 ### Added
