@@ -12,7 +12,7 @@ stateDiagram-v2
     inquiry --> canceled: client or admin
 
     quoted --> deposit_paid: system (Stripe deposit)
-    quoted --> canceled: client or admin
+    quoted --> canceled: client, admin, or system (quote expired)
 
     deposit_paid --> in_progress: admin
     deposit_paid --> refunded: admin or system (refund flow)
@@ -44,7 +44,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | inquiry | quoted | admin | Only through **send quote**, which also records the price |
 | inquiry | canceled | client, admin | |
-| quoted | canceled | client, admin | |
+| quoted | canceled | client, admin, system | The system closes a request whose quote expired after 14 days (milestone 13b, [ADR 0024](decisions/0024-quote-expiry-and-reminders.md)) |
 | quoted | deposit_paid | system | The Stripe webhook: the deposit was paid |
 | deposit_paid | in_progress | admin | |
 | deposit_paid | refunded | admin, system | Only through the **refund flow**, once everything paid is refunded |

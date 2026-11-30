@@ -310,6 +310,21 @@ Images are not stored in the database. `npm run media` writes WebP files to `med
 
 `revision_limit` has no default on purpose. It's a business value that the service sets when a commission is created.
 
+| Name | Type | Why |
+| --- | --- | --- |
+| `commissions.quote_expires_at` (13b) | Column | When the current quote stops being payable: 14 days after it was sent ([ADR 0024](decisions/0024-quote-expiry-and-reminders.md)). |
+| `commissions_quote_expires_check` (13b) | CHECK | A quoted commission has its expiry. |
+
+### commission_reminders
+
+Milestone 13b: the reminders sent for each commission (`quote_expiring`, `final_payment_1`, `final_payment_2`), recorded in the transaction that queues the email. Never changed, so no `updated_at`.
+
+| Name | Type | Why |
+| --- | --- | --- |
+| `commission_reminders.commission_id` | FK, `ON DELETE RESTRICT` | A reminder is part of the commission's history. |
+| `commission_reminders_commission_kind_key` | UNIQUE | Each reminder once per commission, even with two sweeps. |
+| `commission_reminders_kind_check` | CHECK | One of the three kinds. |
+
 ### commission_events
 
 An append-only audit trail with one row per status change.

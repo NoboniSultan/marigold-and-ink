@@ -36,6 +36,7 @@ Marigold & Ink is a full-stack platform for selling handmade art: custom portrai
 | Trees for shop orders: 25% of a delivered order's items plants trees through Digital Humani; refunds after delivery keep the tree money; the shop opens only with payments and shipping configured ([opening checklist](docs/shop-opening-checklist.md)) | Built (12d) ([ADR 0022](docs/decisions/0022-trees-for-shop-orders.md)); the shop stays closed until the owner works through the checklist |
 | Shop shipping: the owner's packing types, a packed weight per option, live USPS prices for the whole order in the cart (plus the packaging fee once per order), local pickup for pickup-only pieces, labels, tracking, and shipped/delivered emails for orders | Built (12c); packing types and weights are entered by the owner ([ADR 0021](docs/decisions/0021-shop-shipping.md)); pickup wording is a placeholder |
 | Commission emails: the client hears about their quote, deposit, the work starting, the final payment, being paid, cancellations, and refunds; the owner about new requests, revisions, cancellations, and payments. All site emails go through an outbox in Postgres, retried until they're sent | Built (13) ([ADR 0023](docs/decisions/0023-email-outbox-in-postgres.md)), with the owner's wording |
+| Quote expiry and reminders: quotes are payable for 14 days (the terms), with a reminder 3 days before; an expired quote closes the request; final-payment reminders after 7 and 14 days | Built (13b) ([ADR 0024](docs/decisions/0024-quote-expiry-and-reminders.md)) |
 | Messaging, slots | Later (see backlog) |
 
 ## Tech stack
@@ -391,6 +392,7 @@ Architecture Decision Records live in [docs/decisions/](docs/decisions/):
 - [0021: Shipping for shop orders](docs/decisions/0021-shop-shipping.md)
 - [0022: Trees for shop orders](docs/decisions/0022-trees-for-shop-orders.md)
 - [0023: Emails through an outbox in Postgres](docs/decisions/0023-email-outbox-in-postgres.md)
+- [0024: Quote expiry and reminders](docs/decisions/0024-quote-expiry-and-reminders.md)
 
 ## Roadmap
 
