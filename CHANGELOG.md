@@ -3,6 +3,24 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [0.21.0] - 2026-11-30 (Milestone 14b: customizable shop items)
+
+### Added
+
+- **Customizable shop items** ([ADR 0026](docs/decisions/0026-customizable-shop-items.md)):
+  - A checkbox in Admin → Shop, "Customers can request colors or a design".
+  - On those products, an optional box "Your preferred colors or design" (up to 500 characters) on the product page and in the cart. The request is kept with the order item, shown on the order pages and in the confirmation email, and not sent to Stripe. Checkout refuses a request on any other item (422 `CUSTOMIZATION_NOT_ALLOWED`).
+  - After checkout, up to 3 photos per customizable item on the order page, until the order is sent. They're re-encoded without location or camera data, kept privately in R2, and deleted 90 days after the order is delivered or refunded, or with the account. The admin sees them on the order page.
+  - A "New order #N" email to the owner when an order is paid, with the items and any requests.
+- The privacy policy's section 1H, "Shop Orders", and its cart, deletion, and Digital Humani lines.
+- The terms' sections 5E (shop sales are final, except items that arrive damaged or are lost) and 7C (shop shipping), and shop requests and photos in section 8.
+
+### Changed
+
+- The shop's wording is written (drafts approved by the owner): the shop intro and empty lines, the pickup line, and the order confirmation email. No placeholders are left in the shop.
+- The tree lines on the home page, the footer, the Giving page, and in the terms (5D, 6) now include shop orders.
+- The opening checklist records what's done; real payments (going live) come next, before the shop opens.
+
 ## [0.20.0] - 2026-11-29 (Milestone 14: messaging)
 
 ### Added

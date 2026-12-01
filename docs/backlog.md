@@ -21,13 +21,17 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
 - **Shop, 12c follow-ups** (ADR 0021):
   - Packing several large items in more than one box (today an order goes in its largest packing type, up to USPS's 70 lb).
   - Partial pickups (an order with a pickup-only piece is all collected locally today).
-  - The pickup wording (`COPY.shop.pickupNote`, and the order email's pickup line in `orders.emails.ts`).
+  - Local pickup: the owner offers none for now (2026-11-30). The pickup line is a neutral draft ("I'll email you to arrange a time and place"); add the area if pickup is ever offered.
   - Shop shipping costs against labels in the monthly report (with the label follow-up above).
 - **Shop, 12b follow-ups** (ADR 0020):
   - **Delayed payments:** Stripe's page offers Link's bank and Klarna options. Turn them off in the Stripe Dashboard (Settings → Payment methods → Link), or handle `checkout.session.async_payment_succeeded` and `..._failed` for orders and commissions.
-  - Guest checkout (email only), a cart saved with the account (shared across devices), partial refunds (single items), and the order email's wording (`server/src/modules/orders/orders.emails.ts`; not sent in production until written).
-  - The privacy policy's "Cookies and Browser Storage" section: the cart is kept in `localStorage` (no personal data).
-- **Shop, later:** search in the shop; low-stock alerts on the admin page; drag-and-drop photo ordering; the shop's own wording (`COPY.shop.intro` and `empty` are placeholders).
+  - Guest checkout (email only), a cart saved with the account (shared across devices), and partial refunds (single items).
+- **Shop, 14b follow-ups** (ADR 0026):
+  - A photo before checkout (today customers add photos on the order page after paying).
+  - Photos in the data download (today it has each item's request, like commission reference photos aren't included either).
+  - Messages on shop orders, for questions about a custom piece (today by email).
+- **Going live** (next milestone, owner's decision 2026-11-30): live Stripe keys, live Shippo, and Digital Humani production, which the config refuses today; Stripe account activation; and a sales tax decision with a professional. The shop opens after that.
+- **Shop, later:** search in the shop; low-stock alerts on the admin page; drag-and-drop photo ordering.
 - **Header on phones:** with Shop added, the logged-in admin's menu wraps "Log out" onto a second line at 390 px. Visitors see fewer links. Consider a menu button on small screens.
 - **Admin dashboard UI and analytics** (6.8): revenue by month, turnaround time, popular styles, best sellers.
 

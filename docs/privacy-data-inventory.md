@@ -56,11 +56,19 @@ What personal data the site collects, where it goes, and how long it stays, take
 
 ## 3d. Shop orders (`orders`, `order_items`, `order_events`, `order_refunds`; milestone 12b, [ADR 0020](decisions/0020-shop-cart-and-checkout.md))
 
-- **The cart** is kept only in the visitor's browser (`localStorage`, key `marigold-cart-v1`): option IDs and quantities, no personal data. It's never sent anywhere until the cart page asks for prices.
+- **The cart** is kept only in the visitor's browser (`localStorage`, key `marigold-cart-v1`): option IDs, quantities, and any request for colors or a design (milestone 14b). It's never sent anywhere until the cart page asks for prices.
 - **An order** records who bought it (the account), what (names, prices, quantities as they were), the total, when it was paid, and Stripe's page and payment IDs. Refunds record the amount, the reason the admin gave, and who asked.
 - **Sent to Stripe:** the client's email (`customer_email`), each item's name, price, and quantity, and the order number.
 - **Emails:** an order confirmation through Resend (the items and total).
 - **Account deletion:** unpaid orders end; paid orders stay as financial records under "Deleted user". The data download includes all orders.
+
+## 3g. Customizable items (`order_items.customization`, `order_item_photos`, and the R2 bucket; milestone 14b, [ADR 0026](decisions/0026-customizable-shop-items.md))
+
+- **The request** for colors or a design (up to 500 characters) is kept in the browser cart until checkout, then on the order item. It's in the customer's confirmation email and the owner's "New order" email (both through Resend). It's **not** sent to Stripe.
+- **Photos** (up to 3 per item) are re-encoded before storage, with no location or camera metadata, and kept in the private R2 bucket (US). Only the order's client and the admin can see them, through links that expire in 10 minutes.
+- **Kept** until 90 days after the order is delivered or refunded (the daily sweep deletes them), or until the account is deleted.
+- **Account deletion** removes the photos and clears the requests; the order items stay as records. The data download includes each item's request (not the photos, like commission reference photos).
+- Privacy policy: section 1H, plus the browser-storage, deletion, and Digital Humani lines.
 
 ## 3e. Emails waiting to be sent (`email_outbox`; milestone 13, [ADR 0023](decisions/0023-email-outbox-in-postgres.md))
 
@@ -85,7 +93,7 @@ What personal data the site collects, where it goes, and how long it stays, take
 ## 5. Cookies and browser storage
 
 - **One cookie:** the sign-in session cookie. It's `HttpOnly` (scripts can't read it), `Secure`, has no `Domain` (only this host), and expires after 7 days (`SESSION_MAX_AGE_DAYS`). The session row in Postgres (`sessions`) holds the user ID, and briefly the Google sign-in state.
-- No analytics, advertising, or tracking. The only thing in `localStorage` is the shop cart (milestone 12b): option IDs and quantities, nothing personal. Nothing in `sessionStorage`.
+- No analytics, advertising, or tracking. The only thing in `localStorage` is the shop cart (milestone 12b): option IDs, quantities, and any request for colors or a design the visitor has typed (milestone 14b). It stays on the device until the cart page or checkout sends it. Nothing in `sessionStorage`.
 - Fonts are bundled with the site (`@fontsource`), so no requests go to Google Fonts.
 - Stripe Checkout and Google sign-in are on their own domains and set their own cookies under their own policies.
 
