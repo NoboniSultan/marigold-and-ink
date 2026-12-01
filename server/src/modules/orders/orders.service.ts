@@ -54,7 +54,7 @@ import * as shopService from '../shop/shop.service.ts';
 import * as usersService from '../users/users.service.ts';
 import * as ordersRepository from './orders.repository.ts';
 import type { OrderRecord, OrderItemRecord, OrderRefundRecord } from './orders.repository.ts';
-import { orderConfirmationEmail } from './orders.emails.ts';
+import { orderConfirmationEmail, ownerOrderEmail } from './orders.emails.ts';
 import {
   HOLD_MINUTES,
   SWEEP_GRACE_MS,
@@ -128,12 +128,15 @@ function toOrder(
     id: order.id,
     status: order.status,
     items: items.map((item) => ({
+      id: item.id,
       variantId: item.variantId,
       productName: item.productName,
       variantName: item.variantName,
       unitPriceCents: item.unitPriceCents,
       quantity: item.quantity,
       lineCents: lineCents(item.unitPriceCents, item.quantity),
+      customizable: item.customizable,
+      customization: item.customization,
     })),
     subtotalCents: order.subtotalCents,
     shippingCents: order.shippingCents,
@@ -264,6 +267,7 @@ export async function previewCart(
       available: v.stock,
       ok: v.stock >= line.quantity,
       photo: v.photo,
+      customizable: v.customizable,
     });
   }
   return {
@@ -298,8 +302,20 @@ async function cartFacts(lines: CartLine[]) {
       details: { items: missing.map((l) => ({ variantId: l.variantId, available: 0 })) },
     });
   }
+  assertRequestsAllowed(merged, (id) => known.get(id)!.customizable);
   const packed = packOrder(merged.map((l) => packLineOf(known.get(l.variantId)!, l.quantity)));
   return { merged, known, packed };
+}
+
+/** A request for colors or a design is only taken on a customizable item (milestone 14b). */
+function assertRequestsAllowed(lines: CartLine[], customizable: (variantId: number) => boolean) {
+  const refused = lines.filter((l) => l.customization && !customizable(l.variantId));
+  if (refused.length > 0) {
+    throw new BusinessRuleError("Some items in your cart can't be customized", {
+      code: 'CUSTOMIZATION_NOT_ALLOWED',
+      details: { items: refused.map((l) => ({ variantId: l.variantId })) },
+    });
+  }
 }
 
 function assertShippable(packed: Packed): asserts packed is Extract<Packed, { kind: 'ship' }> {
@@ -454,13 +470,20 @@ export async function startCheckout(
       tx,
     );
     const held = await shopService.holdStock(merged, order.id, tx);
-    const items = held.map((h) => ({
-      variantId: h.variantId,
-      productName: h.productName,
-      variantName: h.variantName,
-      unitPriceCents: h.priceCents,
-      quantity: merged.find((l) => l.variantId === h.variantId)!.quantity,
-    }));
+    // Checked again under the locks, in case the owner changed the product meanwhile.
+    assertRequestsAllowed(merged, (id) => held.find((h) => h.variantId === id)!.customizable);
+    const items = held.map((h) => {
+      const line = merged.find((l) => l.variantId === h.variantId)!;
+      return {
+        variantId: h.variantId,
+        productName: h.productName,
+        variantName: h.variantName,
+        unitPriceCents: h.priceCents,
+        quantity: line.quantity,
+        customizable: h.customizable,
+        customization: line.customization ?? null,
+      };
+    });
     await ordersRepository.setSubtotal(order.id, subtotalCents(items), tx);
     await ordersRepository.insertItems(order.id, items, tx);
     if (delivery) await shippingService.recordOrderShipment(order.id, delivery, { client: tx });
@@ -505,11 +528,40 @@ export async function startCheckout(
 
 // --- Paid ---
 
-/** Records the payment, moves the order to paid, and queues the confirmation email. */
+/**
+ * Records the payment, moves the order to paid, and queues the confirmation email and the
+ * owner's new-order alert (milestone 14b).
+ */
 async function recordPaid(order: OrderRecord, paymentIntentId: string, tx: PoolClient) {
   await ordersRepository.markPaid(order.id, paymentIntentId, tx);
   await moveOrder(order, 'paid', ORDER_SYSTEM, 'Paid', tx);
   await queueConfirmation(order, tx);
+  await queueOwnerAlert(order, tx);
+}
+
+/** "New order #N" to each admin account, with the items and any requests. */
+async function queueOwnerAlert(order: OrderRecord, tx: PoolClient) {
+  // One after another: a transaction's client runs one query at a time.
+  const client = await usersService.findById(order.clientId, { client: tx });
+  const items = await ordersRepository.itemsFor([order.id], tx);
+  const admins = await usersService.findAdmins({ client: tx });
+  for (const admin of admins) {
+    const message = ownerOrderEmail(admin.email, {
+      id: order.id,
+      clientName: client?.displayName ?? 'A customer',
+      items: items.map((item) => ({
+        ...item,
+        lineCents: lineCents(item.unitPriceCents, item.quantity),
+      })),
+      pickup: order.pickup,
+      totalCents: totalOf(order),
+      adminUrl: `${config.publicUrl ?? ''}/admin/orders/${order.id}`,
+    });
+    await notificationsService.queueEmail('order.to_owner', message, {
+      userId: admin.id,
+      client: tx,
+    });
+  }
 }
 
 const orderPageUrl = (orderId: number) => `${config.publicUrl ?? ''}/orders/${orderId}`;

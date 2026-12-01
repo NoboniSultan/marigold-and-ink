@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { paginationQuery } from '../../lib/pagination.js';
-import { MAX_LINES, MAX_QUANTITY } from './orders.rules.ts';
+import { CUSTOMIZATION_MAX_LENGTH, MAX_LINES, MAX_QUANTITY } from './orders.rules.ts';
 import { ORDER_STATUSES } from './orders.stateMachine.ts';
 import { addressBody } from '../shipping/shipping.validation.ts';
 
@@ -12,6 +12,16 @@ const cartItems = z
       .object({
         variantId: z.number().int().positive(),
         quantity: z.number().int().min(1).max(MAX_QUANTITY),
+        // An empty box is no request.
+        customization: z
+          .string()
+          .trim()
+          .max(
+            CUSTOMIZATION_MAX_LENGTH,
+            `A request can be up to ${CUSTOMIZATION_MAX_LENGTH} characters`,
+          )
+          .optional()
+          .transform((text) => text || undefined),
       })
       .strict(),
   )
@@ -47,6 +57,10 @@ export const markBody = z.object({ toStatus: z.enum(['shipped', 'delivered']) })
 export const labelBody = z.object({ rateId: z.string().trim().min(1).max(100) }).strict();
 
 export const orderParams = z.object({ id });
+
+export const orderItemParams = z.object({ id, itemId: id });
+
+export const orderPhotoParams = z.object({ id, photoId: id });
 
 export const myOrdersQuery = paginationQuery;
 

@@ -28,12 +28,17 @@ export interface OrderRecord {
 }
 
 export interface OrderItemRecord {
+  id: number;
   orderId: number;
   variantId: number;
   productName: string;
   variantName: string;
   unitPriceCents: number;
   quantity: number;
+  /** Copied from the product at checkout (milestone 14b). */
+  customizable: boolean;
+  /** The customer's request for colors or a design, or null. */
+  customization: string | null;
 }
 
 export interface OrderEventRecord {
@@ -246,14 +251,14 @@ export async function setStatus(id: number, status: OrderStatus, client: Db = po
 
 export async function insertItems(
   orderId: number,
-  items: Omit<OrderItemRecord, 'orderId'>[],
+  items: Omit<OrderItemRecord, 'id' | 'orderId'>[],
   client: Db = pool,
 ) {
   for (const item of items) {
     await client.query(
       `INSERT INTO order_items (order_id, variant_id, product_name, variant_name, unit_price_cents,
-                                quantity)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+                                quantity, customizable, customization)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         orderId,
         item.variantId,
@@ -261,6 +266,8 @@ export async function insertItems(
         item.variantName,
         item.unitPriceCents,
         item.quantity,
+        item.customizable,
+        item.customization,
       ],
     );
   }
@@ -269,18 +276,35 @@ export async function insertItems(
 export async function itemsFor(orderIds: number[], client: Db = pool): Promise<OrderItemRecord[]> {
   if (orderIds.length === 0) return [];
   const { rows } = await client.query(
-    `SELECT order_id, variant_id, product_name, variant_name, unit_price_cents, quantity
+    `SELECT id, order_id, variant_id, product_name, variant_name, unit_price_cents, quantity,
+            customizable, customization
        FROM order_items WHERE order_id = ANY($1::bigint[]) ORDER BY id`,
     [orderIds],
   );
   return rows.map((row) => ({
+    id: Number(row.id),
     orderId: Number(row.order_id),
     variantId: Number(row.variant_id),
     productName: row.product_name as string,
     variantName: row.variant_name as string,
     unitPriceCents: Number(row.unit_price_cents),
     quantity: Number(row.quantity),
+    customizable: row.customizable as boolean,
+    customization: row.customization as string | null,
   }));
+}
+
+/**
+ * Account deletion (milestone 14b): a deleted client's requests are cleared from their
+ * orders' items (the items themselves stay, for the shop's records).
+ */
+export async function clearCustomizationsForClient(clientId: number, client: Db = pool) {
+  await client.query(
+    `UPDATE order_items SET customization = NULL
+      WHERE customization IS NOT NULL
+        AND order_id IN (SELECT id FROM orders WHERE client_id = $1)`,
+    [clientId],
+  );
 }
 
 // --- Events ---

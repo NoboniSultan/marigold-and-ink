@@ -120,6 +120,7 @@ function toProduct(
   return {
     ...toSummary(product, variants, photos),
     pickupOnly: product.pickupOnly,
+    customizable: product.customizable,
     description: product.description,
     materials: product.materials,
     dimensions: product.dimensions,
@@ -605,6 +606,8 @@ export interface CartVariant {
   photo: ProductPhoto | null;
   /** How it ships (milestone 12c). */
   pickupOnly: boolean;
+  /** The customer may ask for colors or a design, and add photos (milestone 14b). */
+  customizable: boolean;
   weightOz: number | null;
   packing: PackingType | null;
 }
@@ -639,6 +642,7 @@ export async function cartVariants(variantIds: number[]): Promise<CartVariant[]>
       forSale: product.published,
       photo: cover ? toPhoto(cover) : null,
       pickupOnly: product.pickupOnly,
+      customizable: product.customizable,
       weightOz: v.weightOz,
       packing:
         product.packingTypeId === null ? null : (packings.get(product.packingTypeId) ?? null),
@@ -656,7 +660,15 @@ export async function holdStock(
   lines: { variantId: number; quantity: number }[],
   orderId: number,
   tx: PoolClient,
-): Promise<{ variantId: number; productName: string; variantName: string; priceCents: number }[]> {
+): Promise<
+  {
+    variantId: number;
+    productName: string;
+    variantName: string;
+    priceCents: number;
+    customizable: boolean;
+  }[]
+> {
   const locked = await shopRepository.lockVariants(
     lines.map((l) => l.variantId),
     tx,
@@ -704,6 +716,7 @@ export async function holdStock(
       productName: products.get(variant.productId)!.name,
       variantName: variant.name,
       priceCents: variant.priceCents,
+      customizable: products.get(variant.productId)!.customizable,
     };
   });
 }

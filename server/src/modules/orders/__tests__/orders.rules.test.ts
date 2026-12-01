@@ -28,6 +28,20 @@ describe('cart rules', () => {
     ).toEqual([{ variantId: 1, quantity: MAX_QUANTITY }]);
   });
 
+  it('keeps one request per item: the first one given (milestone 14b)', () => {
+    expect(
+      mergeLines([
+        { variantId: 1, quantity: 1 },
+        { variantId: 1, quantity: 1, customization: 'Blue' },
+        { variantId: 1, quantity: 1, customization: 'Red' },
+        { variantId: 2, quantity: 1, customization: 'Green' },
+      ]),
+    ).toEqual([
+      { variantId: 1, quantity: 3, customization: 'Blue' },
+      { variantId: 2, quantity: 1, customization: 'Green' },
+    ]);
+  });
+
   it('totals lines in exact cents', () => {
     expect(lineCents(450, 3)).toBe(1350);
     expect(

@@ -16,6 +16,11 @@ export type OrderStatus =
 export interface CartLine {
   variantId: number;
   quantity: number;
+  /**
+   * For a customizable item (milestone 14b): the customer's preferred colors or design, in
+   * their words. One request covers the whole line.
+   */
+  customization?: string;
 }
 
 /** A cart line priced by the server (the cart page shows these, never stored prices). */
@@ -31,6 +36,8 @@ export interface PricedLine {
   available: number;
   ok: boolean;
   photo: ProductPhoto | null;
+  /** Can the customer ask for colors or a design (milestone 14b)? */
+  customizable: boolean;
 }
 
 export interface CartPreview {
@@ -78,12 +85,17 @@ export interface CheckoutInput {
 }
 
 export interface OrderItem {
+  id: number;
   variantId: number;
   productName: string;
   variantName: string;
   unitPriceCents: number;
   quantity: number;
   lineCents: number;
+  /** The customer could ask for colors or a design, and add photos (milestone 14b). */
+  customizable: boolean;
+  /** What they asked for, or null. */
+  customization: string | null;
 }
 
 export interface Order {
@@ -155,4 +167,28 @@ export interface RefundOrderInput {
   reason: string;
   /** Put the items back on sale once the refund succeeds. */
   restock: boolean;
+}
+
+/** A customer's photo for a customizable item (milestone 14b, ADR 0026). */
+export interface OrderPhoto {
+  id: number;
+  orderItemId: number;
+  originalFilename: string | null;
+  width: number;
+  height: number;
+  createdAt: string;
+  /** A signed link that expires in minutes; ask again for a fresh one. */
+  url: string;
+}
+
+export interface OrderPhotosResponse {
+  data: OrderPhoto[];
+  meta: {
+    /** False while file storage isn't set up. */
+    enabled: boolean;
+    /** Photos can be added or removed while the order is paid and not yet sent. */
+    open: boolean;
+    limitPerItem: number;
+    maxBytes: number;
+  };
 }

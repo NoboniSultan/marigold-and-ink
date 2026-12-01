@@ -9,15 +9,31 @@ export const MAX_QUANTITY = 100;
 /** At most this many different items in one order. */
 export const MAX_LINES = 50;
 
-/** One line per item: repeated items are added together (capped at MAX_QUANTITY). */
-export function mergeLines(
-  lines: { variantId: number; quantity: number }[],
-): { variantId: number; quantity: number }[] {
-  const totals = new Map<number, number>();
-  for (const { variantId, quantity } of lines) {
-    totals.set(variantId, Math.min(MAX_QUANTITY, (totals.get(variantId) ?? 0) + quantity));
+/** The longest request for colors or a design (milestone 14b; the database checks it too). */
+export const CUSTOMIZATION_MAX_LENGTH = 500;
+
+interface Line {
+  variantId: number;
+  quantity: number;
+  customization?: string;
+}
+
+/**
+ * One line per item: repeated items are added together (capped at MAX_QUANTITY). A line
+ * has one request for colors or a design; if repeats each have one, the first is kept.
+ */
+export function mergeLines(lines: Line[]): Line[] {
+  const merged = new Map<number, Line>();
+  for (const { variantId, quantity, customization } of lines) {
+    const line = merged.get(variantId);
+    if (!line) {
+      merged.set(variantId, { variantId, quantity, ...(customization ? { customization } : {}) });
+      continue;
+    }
+    line.quantity = Math.min(MAX_QUANTITY, line.quantity + quantity);
+    if (!line.customization && customization) line.customization = customization;
   }
-  return [...totals].map(([variantId, quantity]) => ({ variantId, quantity }));
+  return [...merged.values()];
 }
 
 export function lineCents(unitPriceCents: number, quantity: number): number {

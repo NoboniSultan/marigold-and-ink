@@ -42,6 +42,11 @@ export interface ProductSummary {
 export interface Product extends ProductSummary {
   /** Collected locally instead of shipped (large furniture). */
   pickupOnly: boolean;
+  /**
+   * The customer can ask for their own colors or design, and add photos of it after
+   * checkout (milestone 14b).
+   */
+  customizable: boolean;
   description: string;
   materials: string | null;
   dimensions: string | null;
@@ -101,6 +106,7 @@ export interface ProductInput {
   oneOfAKind: boolean;
   packingTypeId?: number | null;
   pickupOnly?: boolean;
+  customizable?: boolean;
 }
 
 export type ProductUpdate = Partial<ProductInput> & { published?: boolean };
