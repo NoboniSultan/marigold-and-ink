@@ -24,6 +24,7 @@ describe('toPaymentEvent', () => {
     expect(toPaymentEvent(asEvent(event))).toEqual({
       id: 'evt_1',
       stripeType: 'checkout.session.completed',
+      livemode: false,
       type: 'checkout.completed',
       session: {
         id: 'cs_1',
@@ -92,8 +93,15 @@ describe('toPaymentEvent', () => {
     expect(toPaymentEvent(asEvent(event))).toEqual({
       id: 'evt_9',
       stripeType: 'customer.created',
+      livemode: false,
       type: 'ignored',
     });
+  });
+
+  it('keeps whether the event is live (milestone 14c)', () => {
+    const event = { ...checkoutExpired('cs_4'), livemode: true };
+
+    expect(toPaymentEvent(asEvent(event))).toMatchObject({ livemode: true });
   });
 });
 

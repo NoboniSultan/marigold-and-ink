@@ -72,7 +72,7 @@ export interface RefundInfo {
  * The webhook events the app acts on; anything else arrives as `ignored`. Every event keeps
  * Stripe's ID (to skip duplicate deliveries) and Stripe's own type name (for the record).
  */
-export type PaymentEvent = { id: string; stripeType: string } & (
+export type PaymentEvent = { id: string; stripeType: string; livemode: boolean } & (
   | {
       type: 'checkout.completed';
       session: {
@@ -154,7 +154,7 @@ function toRefundInfo(refund: Stripe.Refund): RefundInfo {
 
 /** Maps a verified Stripe event to the few the app handles. Pure, so it's unit-tested. */
 export function toPaymentEvent(event: Stripe.Event): PaymentEvent {
-  const base = { id: event.id, stripeType: event.type };
+  const base = { id: event.id, stripeType: event.type, livemode: event.livemode === true };
   switch (event.type) {
     case 'checkout.session.completed': {
       const session = event.data.object;

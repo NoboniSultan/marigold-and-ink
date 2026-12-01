@@ -44,8 +44,10 @@ export async function insertTreeDonation(
 ): Promise<number | null> {
   const { rows } = await client.query(
     `INSERT INTO donations (payment_id, commission_id, charity_id, percentage,
-                            base_amount_cents, donation_amount_cents, tree_count, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+                            base_amount_cents, donation_amount_cents, tree_count, status,
+                            livemode)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending',
+             (SELECT livemode FROM payments WHERE id = $1))
      ON CONFLICT ON CONSTRAINT donations_payment_id_key DO NOTHING
      RETURNING id`,
     [
@@ -75,8 +77,8 @@ export async function insertOrderTreeDonation(
 ): Promise<number | null> {
   const { rows } = await client.query(
     `INSERT INTO donations (order_id, charity_id, percentage, base_amount_cents,
-                            donation_amount_cents, tree_count, status)
-     VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+                            donation_amount_cents, tree_count, status, livemode)
+     VALUES ($1, $2, $3, $4, $5, $6, 'pending', (SELECT livemode FROM orders WHERE id = $1))
      ON CONFLICT ON CONSTRAINT donations_order_id_key DO NOTHING
      RETURNING id`,
     [
@@ -111,10 +113,18 @@ export async function withheldForTreesCents(commissionId: number, client: Db = p
   return rows[0].cents as number;
 }
 
-/** Tree requests that haven't gone through, oldest first. */
-export async function listPendingTreeDonationIds(client: Db = pool): Promise<number[]> {
+/**
+ * Tree requests that haven't gone through, oldest first: only the current mode's (ADR
+ * 0027), so a test donation is never sent to Digital Humani's production environment.
+ */
+export async function listPendingTreeDonationIds(
+  livemode: boolean,
+  client: Db = pool,
+): Promise<number[]> {
   const { rows } = await client.query(
-    `SELECT id FROM donations WHERE status = 'pending' AND tree_count IS NOT NULL ORDER BY id`,
+    `SELECT id FROM donations
+      WHERE status = 'pending' AND tree_count IS NOT NULL AND livemode = $1 ORDER BY id`,
+    [livemode],
   );
   return rows.map((row) => row.id as number);
 }
@@ -166,10 +176,11 @@ export async function markRequested(id: number, requestId: string | null, client
  * For the Giving page: trees funded by fully paid commissions and delivered shop orders
  * (requested or about to be).
  */
-export async function treesFunded(client: Db = pool): Promise<number> {
+export async function treesFunded(livemode: boolean, client: Db = pool): Promise<number> {
   const { rows } = await client.query(
     `SELECT coalesce(sum(tree_count), 0)::int AS trees FROM donations
-      WHERE tree_count IS NOT NULL AND status <> 'reversed'`,
+      WHERE tree_count IS NOT NULL AND status <> 'reversed' AND livemode = $1`,
+    [livemode],
   );
   return rows[0].trees as number;
 }
@@ -234,22 +245,29 @@ function toDonation(row: Record<string, unknown>): DonationRecord {
 export async function listDonations(
   {
     status,
+    livemode,
     limit,
     offset,
-  }: { status: DonationRecord['status'] | undefined; limit: number; offset: number },
+  }: {
+    status: DonationRecord['status'] | undefined;
+    livemode: boolean;
+    limit: number;
+    offset: number;
+  },
   client: Db = pool,
 ): Promise<{ donations: DonationRecord[]; total: number }> {
   const { rows } = await client.query(
     `SELECT ${DONATION_COLUMNS}, count(*) OVER () AS total FROM donations
-      WHERE ($1::text IS NULL OR status = $1)
+      WHERE ($1::text IS NULL OR status = $1) AND livemode = $4
       ORDER BY created_at DESC, id DESC
       LIMIT $2 OFFSET $3`,
-    [status ?? null, limit, offset],
+    [status ?? null, limit, offset, livemode],
   );
   if (rows.length > 0) return { donations: rows.map(toDonation), total: Number(rows[0].total) };
   const { rows: counted } = await client.query(
-    'SELECT count(*)::int AS total FROM donations WHERE ($1::text IS NULL OR status = $1)',
-    [status ?? null],
+    `SELECT count(*)::int AS total FROM donations
+      WHERE ($1::text IS NULL OR status = $1) AND livemode = $2`,
+    [status ?? null, livemode],
   );
   return { donations: [], total: counted[0].total };
 }
@@ -321,6 +339,7 @@ export interface MonthlyGiving {
 export async function monthlyGiving(
   year: number,
   timeZone: string,
+  livemode: boolean,
   client: Db = pool,
 ): Promise<MonthlyGiving[]> {
   const { rows } = await client.query(
@@ -333,7 +352,7 @@ export async function monthlyGiving(
               donation_amount_cents, payout_date
          FROM donations
         WHERE tree_count IS NOT NULL AND requested_at IS NOT NULL
-          AND status IN ('owed', 'paid')
+          AND status IN ('owed', 'paid') AND livemode = $3
      )
      SELECT to_char(months.starts, 'YYYY-MM') AS month,
        coalesce((SELECT sum(tree_count) FROM trees
@@ -343,14 +362,14 @@ export async function monthlyGiving(
                   WHERE requested_on >= months.starts AND requested_on < months.ends), 0)::int
          AS trees_ordered_cents,
        coalesce((SELECT sum(donation_amount_cents) FROM donations
-                  WHERE status = 'paid' AND payout_date >= months.starts
+                  WHERE status = 'paid' AND livemode = $3 AND payout_date >= months.starts
                     AND payout_date < months.ends), 0)::int AS paid_cents,
        coalesce((SELECT sum(donation_amount_cents) FROM trees
                   WHERE requested_on < months.ends
                     AND (payout_date IS NULL OR payout_date >= months.ends)), 0)::int
          AS owed_cents
        FROM months ORDER BY months.starts`,
-    [year, timeZone],
+    [year, timeZone, livemode],
   );
   return rows.map((row) => ({
     month: row.month,
