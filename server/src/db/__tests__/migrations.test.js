@@ -23,6 +23,7 @@ const EXPECTED_TABLES = [
   'inventory_movements',
   'messages',
   'order_events',
+  'order_item_photos',
   'order_items',
   'order_refunds',
   'orders',

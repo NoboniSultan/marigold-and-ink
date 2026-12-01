@@ -290,6 +290,35 @@ export async function createOrderItem(overrides = {}) {
   });
 }
 
+/**
+ * A customer's photo row (no stored file) on a new customizable order item unless one is
+ * given (milestone 14b). The uploader is the order's client unless given.
+ */
+export async function createOrderItemPhoto(overrides = {}) {
+  const orderItemId = overrides.orderItemId ?? (await createOrderItem({ customizable: true })).id;
+  const uploadedByUserId =
+    overrides.uploadedByUserId ??
+    (
+      await pool.query(
+        `SELECT o.client_id FROM order_items i JOIN orders o ON o.id = i.order_id
+          WHERE i.id = $1`,
+        [orderItemId],
+      )
+    ).rows[0].client_id;
+  const n = next();
+  return insert('order_item_photos', {
+    storageKey: `orders/test/items/${orderItemId}/${n}.jpg`,
+    originalFilename: 'design.jpg',
+    contentType: 'image/jpeg',
+    sizeBytes: 1000,
+    width: 800,
+    height: 600,
+    ...overrides,
+    orderItemId,
+    uploadedByUserId,
+  });
+}
+
 export function createCharity(overrides = {}) {
   const n = next();
   return insert('charities', { name: `Test Charity ${n}`, ...overrides });
