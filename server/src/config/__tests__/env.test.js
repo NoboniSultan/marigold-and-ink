@@ -169,17 +169,21 @@ describe('loadConfig: Stripe payments', () => {
       secretKey: 'sk_test_abc123',
       webhookSecret: 'whsec_abc123',
       currency: 'usd',
+      mode: 'test',
     });
   });
 
-  it.each(['sk_live_abc123', 'rk_live_abc123', 'pk_test_abc123'])(
-    'refuses %s (test-mode secret keys only)',
-    (key) => {
-      expect(() => loadConfig({ ...stripeEnv, STRIPE_SECRET_KEY: key })).toThrow(
-        /test-mode key[\s\S]*STRIPE_SECRET_KEY/,
-      );
-    },
-  );
+  it.each(['sk_live_abc123', 'rk_live_abc123'])('refuses %s in test mode (the default)', (key) => {
+    expect(() => loadConfig({ ...stripeEnv, STRIPE_SECRET_KEY: key })).toThrow(
+      /PAYMENTS_MODE is 'test'[\s\S]*STRIPE_SECRET_KEY/,
+    );
+  });
+
+  it('refuses a publishable key', () => {
+    expect(() => loadConfig({ ...stripeEnv, STRIPE_SECRET_KEY: 'pk_test_abc123' })).toThrow(
+      /secret key[\s\S]*STRIPE_SECRET_KEY/,
+    );
+  });
 
   it('allows the currency alone (set in advance), but no partial Stripe setup', () => {
     expect(loadConfig({ ...validEnv, PAYMENT_CURRENCY: 'usd' })).toMatchObject({
@@ -424,5 +428,61 @@ describe('loadConfig: SHOP_OPEN', () => {
     expect(() => loadConfig({ ...paymentsEnv, SHOP_OPEN: 'true' })).toThrow(
       /shop needs shipping[\s\S]*SHIPPO_API_KEY/,
     );
+  });
+});
+
+describe('loadConfig: live payments (milestone 14c)', () => {
+  const liveEnv = {
+    ...shippingEnv,
+    NODE_ENV: 'production',
+    EMAIL_TRANSPORT: 'resend',
+    RESEND_API_KEY: 're_test',
+    EMAIL_FROM: 'Studio <hello@example.com>',
+    PAYMENTS_MODE: 'live',
+    STRIPE_SECRET_KEY: 'sk_live_abc123',
+    SHIPPO_API_KEY: 'shippo_live_abc123',
+    DIGITALHUMANI_API_KEY: 'dh-key',
+    DIGITALHUMANI_ENTERPRISE_ID: 'ent-1',
+    DIGITALHUMANI_PROJECT_ID: 'proj-1',
+    DIGITALHUMANI_ENVIRONMENT: 'production',
+    DONATION_PERCENT: '25', // a test value
+  };
+
+  it('accepts live keys, a live Shippo token, and real trees in production', () => {
+    const config = loadConfig(liveEnv);
+    expect(config.stripe).toMatchObject({ secretKey: 'sk_live_abc123', mode: 'live' });
+    expect(config.giving).toMatchObject({ environment: 'production' });
+  });
+
+  it('refuses live mode outside production, and without Stripe', () => {
+    expect(() => loadConfig({ ...liveEnv, NODE_ENV: 'development' })).toThrow(
+      /only run in production[\s\S]*PAYMENTS_MODE/,
+    );
+    const { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, ...noStripe } = {
+      ...validEnv,
+      NODE_ENV: 'production',
+      EMAIL_TRANSPORT: 'resend',
+      RESEND_API_KEY: 're_test',
+      EMAIL_FROM: 'Studio <hello@example.com>',
+      PUBLIC_URL: 'https://example.com',
+      PAYMENTS_MODE: 'live',
+    };
+    expect(() => loadConfig(noStripe)).toThrow(/needs the live Stripe keys/);
+  });
+
+  it('refuses any test key, test token, or sandbox in live mode', () => {
+    expect(() => loadConfig({ ...liveEnv, STRIPE_SECRET_KEY: 'sk_test_abc123' })).toThrow(
+      /PAYMENTS_MODE is 'live'[\s\S]*STRIPE_SECRET_KEY/,
+    );
+    expect(() => loadConfig({ ...liveEnv, SHIPPO_API_KEY: 'shippo_test_abc123' })).toThrow(
+      /real labels[\s\S]*SHIPPO_API_KEY/,
+    );
+    expect(() => loadConfig({ ...liveEnv, DIGITALHUMANI_ENVIRONMENT: 'sandbox' })).toThrow(
+      /promise real trees[\s\S]*DIGITALHUMANI_ENVIRONMENT/,
+    );
+  });
+
+  it('refuses an unknown mode', () => {
+    expect(() => loadConfig({ ...liveEnv, PAYMENTS_MODE: 'real' })).toThrow(/PAYMENTS_MODE/);
   });
 });
