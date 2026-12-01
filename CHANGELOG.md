@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [0.22.0] - 2026-11-30 (Milestone 14c: going live)
+
+### Added
+
+- **Test or real money** ([ADR 0027](docs/decisions/0027-going-live.md)):
+  - `PAYMENTS_MODE` (`test` unless set). Every key must match it, and the server refuses to start otherwise: live mode needs `sk_live_`, `shippo_live_`, and Digital Humani `production`, and runs in production only.
+  - Stripe webhook events from the other mode are logged and ignored.
+  - Payments, orders, and donations are marked test or live (`livemode`); every existing row is test. The monthly report, the Giving page's tree count, the admin's donations, and tree requests count only the current mode, so test money never shows as income or becomes real trees.
+- **[Going live](docs/going-live.md):** the switch step by step, from accounts to a real purchase and refund, then opening the shop.
+
+### Changed
+
+- **Quotes at the owner's price:** on the admin commission page, "Write a quote" takes the price and an optional description. `POST /commissions/:id/quote` takes `{ amountCents, description? }`. The adjustment route (`PATCH`) and "Generate quote" are gone, and the sample price list no longer sets prices (it still lists the request form's options).
+- CLAUDE.md: payments are test mode outside production; commission prices come from the owner's quote.
+
 ## [0.21.0] - 2026-11-30 (Milestone 14b: customizable shop items)
 
 ### Added

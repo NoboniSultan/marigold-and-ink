@@ -30,7 +30,8 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
   - A photo before checkout (today customers add photos on the order page after paying).
   - Photos in the data download (today it has each item's request, like commission reference photos aren't included either).
   - Messages on shop orders, for questions about a custom piece (today by email).
-- **Going live** (next milestone, owner's decision 2026-11-30): live Stripe keys, live Shippo, and Digital Humani production, which the config refuses today; Stripe account activation; and a sales tax decision with a professional. The shop opens after that.
+- **Stripe Tax** (milestone 14d, owner's decision 2026-11-30): tax added at checkout from the customer's address, recorded apart from income, refunds, and the tree amount. Going live ([docs/going-live.md](going-live.md)) comes after it.
+- **Going live, later:** an admin page for the business values (deposit, revisions, packaging fee) instead of Render settings; removing `calculateQuote` and the seeded prices if the owner never wants automatic estimates (the rules still list the request form's options).
 - **Shop, later:** search in the shop; low-stock alerts on the admin page; drag-and-drop photo ordering.
 - **Header on phones:** with Shop added, the logged-in admin's menu wraps "Log out" onto a second line at 390 px. Visitors see fewer links. Consider a menu button on small screens.
 - **Admin dashboard UI and analytics** (6.8): revenue by month, turnaround time, popular styles, best sellers.

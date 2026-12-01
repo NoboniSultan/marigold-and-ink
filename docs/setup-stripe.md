@@ -102,6 +102,8 @@ Afterwards, `rm /tmp/admin-cookie`. The test account and request stay in your de
 
 Until both secrets are set, payments stay off: the site says "Online payment opens soon", and the payment endpoints answer 503 `PAYMENTS_UNAVAILABLE`.
 
+For real money, see [Going live](going-live.md): `PAYMENTS_MODE=live` with the live key and a live-mode webhook endpoint (ADR 0027).
+
 ## How it works
 
 See [ADR 0011](decisions/0011-stripe-payments.md) for the design: amounts come from the stored quote, every Stripe call has an idempotency key, each webhook is handled once in a single transaction, and a payment that arrives for a cancelled commission is refunded automatically.

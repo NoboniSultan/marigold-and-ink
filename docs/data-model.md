@@ -345,7 +345,7 @@ An append-only audit trail with one row per status change.
 | `quotes_status_check` | CHECK | `draft`, `sent`, `accepted`, `superseded`. |
 | `quotes_amounts_check` | CHECK | No negative amounts. |
 | `quotes_adjustment_note_check` | CHECK | A manual price change must have a non-blank note explaining it. |
-| `quotes_line_items_check` | CHECK | `line_items` is a JSON array: a **snapshot** of the engine's breakdown, kept because pricing rules can change after the quote was sent. |
+| `quotes_line_items_check` | CHECK | `line_items` is a JSON array: a **snapshot**. Since milestone 14c it's one line with the owner's price and label ([ADR 0027](decisions/0027-going-live.md)); older quotes hold the pricing engine's breakdown. |
 | `quotes_sent_at_check` | CHECK | A `sent` or `accepted` quote must record when it was sent. |
 | `quotes_one_current_per_commission_idx` | Partial UNIQUE `(commission_id) WHERE status <> 'superseded'` | At most one current quote per commission. To revise a quote, the old one is marked `superseded` first, so it's always clear which price applies. |
 | `quotes_commission_id_idx` | Index | All quotes for a commission, including superseded ones. |
@@ -358,6 +358,7 @@ Every money movement is one row: `deposit`, `final`, or `refund`. Amounts are al
 | --- | --- | --- |
 | `payments_type_check`, `payments_status_check` | CHECK | Known values only. `expired` covers Checkout sessions that time out unpaid. |
 | `payments_amount_check` | CHECK | `amount_cents > 0`. A zero or negative payment is always a bug. |
+| `payments.livemode`, `orders.livemode`, `donations.livemode` | `boolean`, default false | Real money or test ([ADR 0027](decisions/0027-going-live.md)). Rows from before milestone 14c are all test. New payments and orders take the current mode; a refund copies its payment's, and a donation its payment's or order's. Reports and totals count only the current mode's rows. |
 | `payments_currency_check` | CHECK | A three-letter lowercase ISO code, as Stripe reports it. |
 | `payments_refund_link_check` | CHECK | A refund must reference the payment it refunds, and only refunds may. |
 | `payments_stripe_ids_check` | CHECK | Refunds never carry a Checkout session ID; incoming payments never carry a refund ID. |
