@@ -1,5 +1,6 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { optionalAuth, requireAuth } from '../../middleware/auth.js';
+import { uploadRateLimiter } from '../../middleware/rateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import * as ordersController from './orders.controller.ts';
 import {
@@ -9,7 +10,9 @@ import {
   labelBody,
   markBody,
   myOrdersQuery,
+  orderItemParams,
   orderParams,
+  orderPhotoParams,
   refundBody,
   shippingOptionsBody,
 } from './orders.validation.ts';
@@ -34,6 +37,23 @@ ordersRouter.get('/', validate({ query: myOrdersQuery }), ordersController.mine)
 // Registered before '/:id' so "address" isn't read as an order ID.
 ordersRouter.get('/address', ordersController.lastAddress);
 ordersRouter.get('/:id', validate({ params: orderParams }), ordersController.get);
+
+// Photos for customizable items (milestone 14b): the order's client, or the admin (the
+// service checks which). An upload is the image itself as the body, capped a little above
+// the 15 MB limit so the service can answer with a clear message.
+ordersRouter.get('/:id/photos', validate({ params: orderParams }), ordersController.listPhotos);
+ordersRouter.post(
+  '/:id/items/:itemId/photos',
+  uploadRateLimiter,
+  express.raw({ type: () => true, limit: '16mb' }),
+  validate({ params: orderItemParams }),
+  ordersController.uploadPhoto,
+);
+ordersRouter.delete(
+  '/:id/photos/:photoId',
+  validate({ params: orderPhotoParams }),
+  ordersController.deletePhoto,
+);
 
 /** Mounted on the admin router (admin only) at /admin/orders. */
 export const adminOrdersRouter = Router();

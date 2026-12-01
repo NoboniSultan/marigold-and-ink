@@ -118,7 +118,7 @@ export default defineConfig({
           lines: 100,
         },
         'src/lib/money.js': { statements: 100, branches: 100, functions: 100, lines: 100 },
-        'src/modules/orders/orders.{stateMachine,rules}.ts': {
+        'src/modules/orders/{orders.stateMachine,orders.rules,orderPhotos.rules}.ts': {
           statements: 100,
           branches: 100,
           functions: 100,
