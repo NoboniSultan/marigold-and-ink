@@ -10,7 +10,6 @@ import type {
   ShippingResponse,
 } from '@shared/types/shipping.ts';
 import type {
-  AdjustQuoteRequest,
   AdminCommissionDetails,
   AdminCommissionRow,
   AdminDonation,
@@ -19,6 +18,7 @@ import type {
   MonthlyReportRow,
   Quote,
   TransitionRequest,
+  WriteQuoteRequest,
 } from '@shared/types/admin.ts';
 import type { ApiResponse, PaginatedResponse } from '@shared/types/api.ts';
 import type { Artwork, CategoryCount, Tag } from '@shared/types/artwork.ts';
@@ -281,10 +281,9 @@ export const adminApi = {
   /** The current quote, drafts included (the admin sees them), or 404 if there's none. */
   quote: (id: number, signal?: AbortSignal) =>
     data(request<ApiResponse<Quote>>(`/commissions/${id}/quote`, { signal })),
-  generateQuote: (id: number) =>
-    data(request<ApiResponse<Quote>>(`/commissions/${id}/quote`, { method: 'POST' })),
-  adjustQuote: (id: number, body: AdjustQuoteRequest) =>
-    data(request<ApiResponse<Quote>>(`/commissions/${id}/quote`, { method: 'PATCH', body })),
+  /** The owner's price, as a new draft (replacing an earlier draft). */
+  writeQuote: (id: number, body: WriteQuoteRequest) =>
+    data(request<ApiResponse<Quote>>(`/commissions/${id}/quote`, { method: 'POST', body })),
   sendQuote: (id: number) => request<unknown>(`/commissions/${id}/quote/send`, { method: 'POST' }),
   transition: (id: number, body: TransitionRequest) =>
     request<unknown>(`/commissions/${id}/transitions`, { method: 'POST', body }),

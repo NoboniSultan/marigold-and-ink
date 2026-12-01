@@ -126,7 +126,7 @@ function QuoteSection({ id, status }: { id: number; status: CommissionStatus }) 
     }
   }
 
-  const canGenerate = status === 'inquiry';
+  const canWrite = status === 'inquiry';
   return (
     <section className={styles.section} aria-labelledby="quote-heading">
       <h2 id="quote-heading">Quote</h2>
@@ -142,18 +142,7 @@ function QuoteSection({ id, status }: { id: number; status: CommissionStatus }) 
       {quote.data === null && (
         <>
           <p>No quote yet.</p>
-          {canGenerate && (
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={`${buttonStyles.button} ${buttonStyles.primary}`}
-                disabled={busy}
-                onClick={() => run(() => adminApi.generateQuote(id))}
-              >
-                Generate quote
-              </button>
-            </div>
-          )}
+          {canWrite && <WriteQuoteForm id={id} onDone={refresh} />}
         </>
       )}
       {quote.data && (
@@ -171,18 +160,8 @@ function QuoteSection({ id, status }: { id: number; status: CommissionStatus }) 
                 >
                   Send quote to the client
                 </button>
-                {canGenerate && (
-                  <button
-                    type="button"
-                    className={`${buttonStyles.button} ${buttonStyles.secondary}`}
-                    disabled={busy}
-                    onClick={() => run(() => adminApi.generateQuote(id))}
-                  >
-                    Generate again from current prices
-                  </button>
-                )}
               </div>
-              <AdjustForm id={id} quote={quote.data} onDone={refresh} />
+              {canWrite && <WriteQuoteForm id={id} quote={quote.data} onDone={refresh} />}
             </>
           ) : (
             <p className={styles.muted}>
@@ -241,17 +220,23 @@ function QuoteTable({ quote }: { quote: Quote }) {
   );
 }
 
-function AdjustForm({
+/**
+ * The owner's price for the request (milestone 14c): saved as a draft, replacing an earlier
+ * one, and sent to the client with "Send quote to the client".
+ */
+function WriteQuoteForm({
   id,
   quote,
   onDone,
 }: {
   id: number;
-  quote: Quote;
+  quote?: Quote;
   onDone: () => Promise<unknown>;
 }) {
   const [amount, setAmount] = useState('');
-  const [note, setNote] = useState(quote.adjustmentNote ?? '');
+  const [description, setDescription] = useState(
+    quote && quote.lineItems[0]?.label !== 'Commission' ? (quote.lineItems[0]?.label ?? '') : '',
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [amountError, setAmountError] = useState<string | undefined>();
@@ -259,12 +244,18 @@ function AdjustForm({
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     const cents = dollarsToCents(amount);
-    setAmountError(cents === null ? 'Enter an amount in dollars, like 125 or 125.50' : undefined);
-    if (cents === null) return;
+    const problem =
+      cents === null
+        ? 'Enter an amount in dollars, like 125 or 125.50'
+        : cents < 1
+          ? 'Enter a price above $0'
+          : undefined;
+    setAmountError(problem);
+    if (problem || cents === null) return;
     setBusy(true);
     setError(null);
     try {
-      await adminApi.adjustQuote(id, { adjustedAmountCents: cents, adjustmentNote: note });
+      await adminApi.writeQuote(id, { amountCents: cents, description });
       setAmount('');
       await onDone();
     } catch (err) {
@@ -276,38 +267,43 @@ function AdjustForm({
 
   const fields = fieldErrors(error);
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate aria-label="Adjust the price">
+    <form
+      className={styles.form}
+      onSubmit={onSubmit}
+      noValidate
+      aria-label={quote ? 'Change the price' : 'Write a quote'}
+    >
       {error ? (
         <p className={styles.error} role="alert">
           {formMessage(error)}
         </p>
       ) : null}
       <FormField
-        label="New total (USD)"
-        name="adjustedAmount"
+        label={quote ? 'New price (USD)' : 'Price (USD)'}
+        name="amount"
         inputMode="decimal"
         required
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
-        error={amountError ?? fields.adjustedAmountCents}
-        hint={`Pricing rules give ${money(quote.computedAmountCents)}.`}
+        error={amountError ?? fields.amountCents}
+        hint="The total for the commission. The deposit and balance are worked out from it."
       />
       <FormField
-        label="Reason (the client sees it)"
-        name="adjustmentNote"
-        required
-        maxLength={500}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        error={fields.adjustmentNote}
+        label="Description (optional)"
+        name="description"
+        maxLength={200}
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        error={fields.description}
+        hint="For your records, like “A3 ink portrait, two subjects”. The client's page shows only the total, though it's in their data download."
       />
       <div>
         <button
           type="submit"
-          className={`${buttonStyles.button} ${buttonStyles.secondary}`}
+          className={`${buttonStyles.button} ${quote ? buttonStyles.secondary : buttonStyles.primary}`}
           disabled={busy}
         >
-          {busy ? 'Saving…' : 'Adjust price'}
+          {busy ? 'Saving…' : quote ? 'Change the price' : 'Save the quote'}
         </button>
       </div>
     </form>
