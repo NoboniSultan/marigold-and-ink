@@ -147,6 +147,11 @@
   margin: 0 0 var(--space-4);
 }
 
+/* A customizable item's request box (milestone 14b). */
+.request {
+  margin: 0 0 var(--space-4);
+}
+
 @media (max-width: 48rem) {
   .layout {
     grid-template-columns: 1fr;

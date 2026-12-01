@@ -6,6 +6,7 @@ import { ErrorMessage, Loading } from '../components/Loading.tsx';
 import buttonStyles from '../components/Button.module.css';
 import { useCart } from '../features/cart/CartContext.tsx';
 import { ORDER_STATUS_TEXT } from '../features/orders/orderFormat.ts';
+import { OrderPhotos } from '../features/orders/OrderPhotos.tsx';
 import { usd } from '../features/shop/shopFormat.ts';
 import { AddressLines, TrackingPart, describeOption } from '../features/shipping/Shipping.tsx';
 import { COPY } from '../content/copy.ts';
@@ -98,6 +99,11 @@ export function OrderPage() {
               <tr key={item.variantId}>
                 <td>
                   {item.productName} ({item.variantName})
+                  {item.customization && (
+                    <div className={styles.muted}>
+                      {COPY.shop.customization.requestLabel}: {item.customization}
+                    </div>
+                  )}
                 </td>
                 <td className={adminStyles.number}>{item.quantity}</td>
                 <td className={adminStyles.number}>{usd(item.lineCents)}</td>
@@ -124,6 +130,8 @@ export function OrderPage() {
           </tfoot>
         </table>
       </div>
+
+      {o.status !== 'pending_payment' && <OrderPhotos orderId={o.id} items={o.items} />}
 
       {o.pickup ? (
         <p className={styles.notice}>

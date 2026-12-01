@@ -61,6 +61,7 @@ export const queryKeys = {
   cartPreview: (lines: CartLine[]) => ['cart', lines] as const,
   myOrders: (page: number) => ['orders', page] as const,
   order: (id: number) => ['order', id] as const,
+  orderPhotos: (id: number) => ['order', id, 'photos'] as const,
   adminOrders: (filters: { status?: OrderStatus; page: number }) =>
     ['admin', 'orders', filters] as const,
   adminOrder: (id: number) => ['admin', 'order', id] as const,
@@ -323,6 +324,21 @@ export function useCommissionFiles(commissionId: number) {
   return useQuery({
     queryKey: queryKeys.files(commissionId),
     queryFn: ({ signal }) => filesApi.list(commissionId, signal),
+    staleTime: 0,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * An order's photos for customizable items (milestone 14b). Their links expire in minutes,
+ * so they're fetched fresh, like a commission's files.
+ */
+export function useOrderPhotos(orderId: number, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: queryKeys.orderPhotos(orderId),
+    queryFn: ({ signal }) => ordersApi.photos(orderId, signal),
+    enabled,
     staleTime: 0,
     refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,

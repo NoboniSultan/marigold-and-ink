@@ -18,6 +18,7 @@ import buttonStyles from '../../components/Button.module.css';
 import pageStyles from '../SimplePage.module.css';
 import { formatDate } from '../../features/admin/adminFormat.ts';
 import { ORDER_STATUS_TEXT } from '../../features/orders/orderFormat.ts';
+import { OrderPhotos } from '../../features/orders/OrderPhotos.tsx';
 import { usd } from '../../features/shop/shopFormat.ts';
 import { NotFoundPage } from '../NotFoundPage.tsx';
 import styles from './Admin.module.css';
@@ -231,6 +232,9 @@ export function AdminOrderPage() {
                 <tr key={item.variantId}>
                   <td>
                     {item.productName} ({item.variantName})
+                    {item.customization && (
+                      <div className={styles.muted}>Request: {item.customization}</div>
+                    )}
                   </td>
                   <td className={styles.number}>{item.quantity}</td>
                   <td className={styles.number}>{usd(item.unitPriceCents)}</td>
@@ -253,6 +257,8 @@ export function AdminOrderPage() {
           </table>
         </div>
       </section>
+
+      <OrderPhotos orderId={order.id} items={order.items} admin className={styles.section} />
 
       <OrderShipping order={order} />
 

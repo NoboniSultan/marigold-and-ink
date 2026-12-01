@@ -4,6 +4,9 @@
  * (POST /cart/preview), and checkout holds the stock. Storage can be unavailable (private
  * windows, blocked site data), so every read and write is guarded and the cart then simply
  * lasts for this visit. Other tabs pick up changes through the `storage` event.
+ *
+ * A customizable item's line also keeps the customer's request for colors or a design
+ * (milestone 14b), typed on the product page or in the cart.
  */
 import {
   createContext,
@@ -19,6 +22,8 @@ import type { CartLine } from '@shared/types/order.ts';
 const KEY = 'marigold-cart-v1';
 /** At most this many of one item (the server checks too). */
 export const MAX_QUANTITY = 100;
+/** The longest request for colors or a design (the server checks too). */
+export const MAX_CUSTOMIZATION = 500;
 
 function isLine(value: unknown): value is CartLine {
   const line = value as CartLine;
@@ -26,8 +31,16 @@ function isLine(value: unknown): value is CartLine {
     Number.isSafeInteger(line?.variantId) &&
     line.variantId > 0 &&
     Number.isSafeInteger(line.quantity) &&
-    line.quantity > 0
+    line.quantity > 0 &&
+    (line.customization === undefined || typeof line.customization === 'string')
   );
+}
+
+/** The line with this request, or without one when it's empty. */
+function withRequest(line: CartLine, text: string | undefined): CartLine {
+  const rest: CartLine = { variantId: line.variantId, quantity: line.quantity };
+  const trimmed = text?.slice(0, MAX_CUSTOMIZATION);
+  return trimmed?.trim() ? { ...rest, customization: trimmed } : rest;
 }
 
 function read(): CartLine[] {
@@ -52,7 +65,9 @@ interface CartValue {
   lines: CartLine[];
   /** How many items in all. */
   count: number;
-  add: (variantId: number, quantity: number) => void;
+  /** Adds an item; a request given here replaces the line's earlier one. */
+  add: (variantId: number, quantity: number, customization?: string) => void;
+  setCustomization: (variantId: number, customization: string) => void;
   setQuantity: (variantId: number, quantity: number) => void;
   remove: (variantIds: number[]) => void;
   clear: () => void;
@@ -82,18 +97,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // The actions depend only on `update`, so they keep their identity as the cart changes
   // (an effect can depend on them without running again on every change).
   const add = useCallback(
-    (variantId: number, quantity: number) =>
+    (variantId: number, quantity: number, customization?: string) =>
       update((current) => {
         const existing = current.find((l) => l.variantId === variantId);
         if (!existing) {
-          return [...current, { variantId, quantity: Math.min(MAX_QUANTITY, quantity) }];
+          return [
+            ...current,
+            withRequest({ variantId, quantity: Math.min(MAX_QUANTITY, quantity) }, customization),
+          ];
         }
-        return current.map((l) =>
-          l.variantId === variantId
-            ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + quantity) }
-            : l,
-        );
+        return current.map((l) => {
+          if (l.variantId !== variantId) return l;
+          const more = { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + quantity) };
+          return customization?.trim() ? withRequest(more, customization) : more;
+        });
       }),
+    [update],
+  );
+  const setCustomization = useCallback(
+    (variantId: number, customization: string) =>
+      update((current) =>
+        current.map((l) => (l.variantId === variantId ? withRequest(l, customization) : l)),
+      ),
     [update],
   );
   const setQuantity = useCallback(
@@ -122,11 +147,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       lines,
       count: lines.reduce((sum, l) => sum + l.quantity, 0),
       add,
+      setCustomization,
       setQuantity,
       remove,
       clear,
     }),
-    [lines, add, setQuantity, remove, clear],
+    [lines, add, setCustomization, setQuantity, remove, clear],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
