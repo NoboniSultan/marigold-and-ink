@@ -21,6 +21,7 @@ import {
   createProductPhoto,
   createOrder,
   createOrderItem,
+  createOrderItemPhoto,
   createPackingType,
 } from '../../../tests/factories/index.js';
 
@@ -1665,6 +1666,79 @@ describe('messages', () => {
     const message = await createMessage();
     await expectViolation(
       pool.query('DELETE FROM commissions WHERE id = $1', [message.commission_id]),
+      FOREIGN_KEY_VIOLATION,
+    );
+  });
+});
+
+describe('customizable shop items (milestone 14b)', () => {
+  it('takes a request of 1 to 500 characters, only on a customizable item', async () => {
+    await expect(
+      createOrderItem({ customizable: true, customization: 'x'.repeat(500) }),
+    ).resolves.toBeDefined();
+    await expect(createOrderItem({ customizable: true })).resolves.toBeDefined();
+    for (const customization of ['  ', 'x'.repeat(501)]) {
+      await expectViolation(
+        createOrderItem({ customizable: true, customization }),
+        CHECK_VIOLATION,
+        'order_items_customization_check',
+      );
+    }
+    await expectViolation(
+      createOrderItem({ customizable: false, customization: 'Blue, please' }),
+      CHECK_VIOLATION,
+      'order_items_customization_check',
+    );
+  });
+
+  it('defaults products and items to not customizable', async () => {
+    const product = await createProduct();
+    const item = await createOrderItem();
+    expect(product.customizable).toBe(false);
+    expect(item.customizable).toBe(false);
+  });
+
+  it('checks a photo row: unique key, JPEG, positive size and dimensions, name length', async () => {
+    const photo = await createOrderItemPhoto();
+    await expectViolation(
+      createOrderItemPhoto({ storageKey: photo.storage_key }),
+      UNIQUE_VIOLATION,
+      'order_item_photos_storage_key_key',
+    );
+    await expectViolation(
+      createOrderItemPhoto({ contentType: 'image/png' }),
+      CHECK_VIOLATION,
+      'order_item_photos_content_type_check',
+    );
+    await expectViolation(
+      createOrderItemPhoto({ sizeBytes: 0 }),
+      CHECK_VIOLATION,
+      'order_item_photos_size_check',
+    );
+    await expectViolation(
+      createOrderItemPhoto({ width: 0 }),
+      CHECK_VIOLATION,
+      'order_item_photos_dimensions_check',
+    );
+    for (const originalFilename of ['', 'x'.repeat(201)]) {
+      await expectViolation(
+        createOrderItemPhoto({ originalFilename }),
+        CHECK_VIOLATION,
+        'order_item_photos_original_filename_check',
+      );
+    }
+    await expect(createOrderItemPhoto({ originalFilename: null })).resolves.toBeDefined();
+  });
+
+  it('keeps an item with photos, and the uploader, from being deleted', async () => {
+    const photo = await createOrderItemPhoto();
+    await expectViolation(
+      pool.query('DELETE FROM order_items WHERE id = $1', [photo.order_item_id]),
+      FOREIGN_KEY_VIOLATION,
+      'order_item_photos_order_item_id_fkey',
+    );
+    await expectViolation(
+      pool.query('DELETE FROM users WHERE id = $1', [photo.uploaded_by_user_id]),
       FOREIGN_KEY_VIOLATION,
     );
   });

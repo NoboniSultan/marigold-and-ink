@@ -9,14 +9,15 @@ export const COPY = {
   heroLines: [
     'Art you can hold onto.',
     'Charcoal, ink, acrylic, and clay.',
-    'Every commission plants trees.',
+    // Shop orders plant trees too (milestone 12d); updated for the shop's opening (14b).
+    'Every commission and shop order plants trees.',
     // The owner's line (2026-11-27).
     "You need artists to make art. Because machines don't suffer.",
   ],
   /** The main call-to-action button (Home and header). */
   primaryCta: 'Commission a piece',
   /** One line in the footer about the share of every order that goes to charity. */
-  charityLine: 'With every commission, 25% goes toward planting trees.',
+  charityLine: 'With every commission and shop order, 25% goes toward planting trees.',
   /**
    * The Giving page (/giving), in the owner's words (milestone 8). Inline **bold** and
    * [link text](https://…) are supported; a block that's an array is a bulleted list.
@@ -44,10 +45,10 @@ export const COPY = {
         blocks: [
           "That's why I plant trees through **Digital Humani**, a Canadian nonprofit that makes it easier for businesses and digital platforms to support reforestation.",
           'Through its Reforestation as a Service (RaaS) platform, Digital Humani connects organizations like mine with trusted reforestation partners working on tree-planting projects around the world.',
-          'I chose this platform because it allows me to turn a small part of every commission into a meaningful contribution toward restoring forests.',
+          'I chose this platform because it allows me to turn a small part of every commission and shop order into a meaningful contribution toward restoring forests.',
           "**Here's how it works:**",
           [
-            '**25% of every commission** is dedicated to supporting tree planting.',
+            '**25% of every commission and shop order** is dedicated to supporting tree planting.',
             "Contributions are directed through Digital Humani's reforestation platform.",
             'Its network connects supporters with established reforestation organizations and projects.',
             'Together, these contributions help support tree planting efforts around the world.',
@@ -77,13 +78,29 @@ export const COPY = {
     send: 'Send',
     closed: 'This request is closed, so you can read these messages but not reply.',
   },
+  /**
+   * The shop. The intro, empty, and pickup lines and the customization text were drafted for
+   * the shop's opening and approved by the owner (2026-11-30, milestone 14b). There's no
+   * local pickup for now; the pickup line only shows if a product is marked pickup only.
+   */
   shop: {
     title: 'Shop',
-    intro: 'PLACEHOLDER: one or two lines introducing the shop.',
+    intro:
+      'Small handmade pieces from my studio, made in small batches. Some can be made in your own colors or design.',
     /** Shown when a category (or the whole shop) has nothing in it yet. */
-    empty: 'PLACEHOLDER: what to say while there is nothing in the shop.',
+    empty: 'Nothing here right now. New pieces are on the way, so check back soon.',
     /** Shown in the cart and on the order for a local pickup (large furniture, milestone 12c). */
-    pickupNote: 'PLACEHOLDER: how local pickup works (where, and how it is arranged).',
+    pickupNote: "I'll email you to arrange a time and place to pick it up.",
+    /** Customizable items (milestone 14b): the box on the product page and in the cart. */
+    customization: {
+      label: 'Your preferred colors or design (optional)',
+      hint: 'After checkout, you can add up to 3 photos of what you have in mind on your order page. Each piece is handmade, so it may vary a little from what you describe.',
+      /** On the order page, above the photos. */
+      photosHeading: 'Photos of your design',
+      photosHint:
+        'Add up to 3 photos per item of the colors or design you have in mind, until your order is sent.',
+      requestLabel: 'Your request',
+    },
     /** The four categories, named as in the proposal (section 4). */
     categories: {
       jewelry: 'Handmade beaded jewelry',

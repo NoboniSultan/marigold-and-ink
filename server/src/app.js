@@ -24,6 +24,7 @@ import { purgeExpiredFiles } from './modules/files/files.service.ts';
 import { shippoWebhookRouter } from './modules/shipping/shipping.routes.ts';
 import { shopPhotosRouter } from './modules/shop/shop.routes.ts';
 import { releaseExpiredOrders } from './modules/orders/orders.service.ts';
+import { purgeExpiredOrderPhotos } from './modules/orders/orderPhotos.service.ts';
 import { refreshAllTracking } from './modules/shipping/shipping.tracking.service.ts';
 
 const MEDIA_COLLECTIONS = ['artworks', 'about'];
@@ -82,8 +83,10 @@ export function createApp({
     });
   // Deletes emails sent or given up on 30 days ago; server.js runs it daily.
   app.locals.purgeOldEmails = () => purgeOldEmails();
-  // Deletes files whose keeping period is over (ADR 0016); server.js runs it daily.
-  app.locals.purgeExpiredFiles = () => purgeExpiredFiles(adapters.storage);
+  // Deletes files whose keeping period is over (ADR 0016), and customers' photos on shop
+  // orders that ended 90 days ago (milestone 14b); server.js runs it daily. Never throws.
+  app.locals.purgeExpiredFiles = async () =>
+    (await purgeExpiredFiles(adapters.storage)) + (await purgeExpiredOrderPhotos(adapters.storage));
   // Checks every package still on its way, and pending label refunds (milestone 11b);
   // server.js runs it at startup and daily, as a backup to Shippo's tracking webhook.
   app.locals.refreshTracking = () =>

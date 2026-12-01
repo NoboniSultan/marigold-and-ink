@@ -23,6 +23,7 @@ import * as quotesService from '../quotes/quotes.service.js';
 import * as paymentsService from '../payments/payments.service.ts';
 import * as filesService from '../files/files.service.ts';
 import * as ordersService from '../orders/orders.service.ts';
+import * as orderPhotosService from '../orders/orderPhotos.service.ts';
 import * as messagesService from '../messages/messages.service.ts';
 import * as notificationsService from '../notifications/notifications.service.ts';
 import * as shippingService from '../shipping/shipping.service.ts';
@@ -208,7 +209,8 @@ export async function changePassword(
  *   1. confirm: the password, or for a Google-only account, the email typed again;
  *   2. refuse admins and clients with a paid commission still in progress;
  *   3. cancel unpaid requests and clear commission notes (commissions service);
- *   4. unlink Google, drop any pending codes, remove their reference photos (ADR 0016),
+ *   4. unlink Google, drop any pending codes, remove their reference photos (ADR 0016) and
+ *      their shop orders' photos and requests (milestone 14b),
  *      sign out everywhere, delete their emails from the outbox (milestone 13) and their
  *      commissions' messages (milestone 14);
  *   5. anonymize the user row (no email, name, or password left).
@@ -255,7 +257,11 @@ export async function deleteAccount(
     });
     await authRepository.deleteIdentitiesForUser(userId, client);
     await authRepository.deleteVerificationsForUser(userId, record.email, client);
-    const removedFileKeys = await filesService.takeReferencesForDeletedClient(userId, { client });
+    // Their reference photos, and their photos and requests on shop orders (milestone 14b).
+    const removedFileKeys = [
+      ...(await filesService.takeReferencesForDeletedClient(userId, { client })),
+      ...(await orderPhotosService.takeForDeletedClient(userId, { client })),
+    ];
     // Name and street off past shipments; the city, state, and ZIP stay for records.
     await shippingService.removeAddressesForDeletedClient(userId, { client });
     await authRepository.deleteSessionsForUser(userId, client);

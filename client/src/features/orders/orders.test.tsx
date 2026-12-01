@@ -37,6 +37,7 @@ const PRODUCT: Product = {
   oneOfAKind: false,
   photo,
   pickupOnly: false,
+  customizable: false,
   description: '',
   materials: null,
   dimensions: null,
@@ -58,6 +59,7 @@ const line = (overrides: Partial<PricedLine> = {}): PricedLine => ({
   available: 5,
   ok: true,
   photo,
+  customizable: false,
   ...overrides,
 });
 
@@ -79,12 +81,15 @@ const ORDER: Order = {
   status: 'paid',
   items: [
     {
+      id: 1,
       variantId: 11,
       productName: 'Marigold Stickers',
       variantName: 'Single',
       unitPriceCents: 400,
       quantity: 2,
       lineCents: 800,
+      customizable: false,
+      customization: null,
     },
   ],
   subtotalCents: 800,

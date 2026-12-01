@@ -42,6 +42,7 @@ const VASE: ProductSummary = {
 const STICKERS_PAGE: Product = {
   ...STICKERS,
   pickupOnly: false,
+  customizable: false,
   description: 'Glossy vinyl.\n\nWeatherproof.',
   materials: 'Vinyl',
   dimensions: '3 in',
@@ -198,6 +199,7 @@ const draft = (overrides: Partial<AdminProduct> = {}): AdminProduct => ({
   missing: ['variant', 'photo'],
   packingTypeId: null,
   pickupOnly: false,
+  customizable: false,
   createdAt: '2026-11-27T00:00:00.000Z',
   updatedAt: '2026-11-27T00:00:00.000Z',
   ...overrides,
@@ -286,6 +288,26 @@ describe('the admin shop pages', () => {
     );
     expect(await screen.findByRole('listitem', { name: 'Option Pair' })).toBeInTheDocument();
     expect(screen.getByText('Draft (needs a photo)')).toBeInTheDocument();
+  });
+
+  it('lets customers request colors or a design (milestone 14b)', async () => {
+    const user = userEvent.setup();
+    const calls = adminApi((call) =>
+      call.path === '/admin/shop/products/5' && call.method === 'PATCH'
+        ? { body: { data: draft({ customizable: true }) } }
+        : undefined,
+    );
+    renderRoute('/admin/shop/5');
+
+    const form = await screen.findByRole('form', { name: 'Product details' });
+    await user.click(within(form).getByLabelText(/Customers can request colors or a design/));
+    await user.click(within(form).getByRole('button', { name: 'Save details' }));
+
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.method === 'PATCH' && c.path === '/admin/shop/products/5')?.body,
+      ).toMatchObject({ customizable: true }),
+    );
   });
 
   it('refuses a price that is not an amount', async () => {

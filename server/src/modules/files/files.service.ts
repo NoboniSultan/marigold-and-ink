@@ -75,14 +75,14 @@ const LABELS: Record<FileKind, string> = {
 };
 
 /** The file's real type, checked against what this kind of upload allows. */
-function checkType(kind: FileKind, data: Buffer) {
+function checkType(kind: FileKind, data: Buffer, label = LABELS[kind]) {
   if (data.length === 0) {
     throw new ValidationError('Send the file as the request body', { code: 'FILE_REQUIRED' });
   }
   const type = detectType(data);
   if (!type || !ALLOWED_TYPES[kind].includes(type)) {
     const allowed = ALLOWED_TYPES[kind].map((t) => EXTENSIONS[t].toUpperCase()).join(', ');
-    throw new ValidationError(`A ${LABELS[kind]} must be one of: ${allowed}`, {
+    throw new ValidationError(`A ${label} must be one of: ${allowed}`, {
       code: 'UNSUPPORTED_FILE_TYPE',
       details: { allowed: ALLOWED_TYPES[kind] },
     });
@@ -129,6 +129,19 @@ async function store(
     });
     throw err;
   }
+}
+
+/**
+ * A customer's photo for a customizable shop item (milestone 14b): checked and re-encoded
+ * exactly like a reference photo (upright, at most 2400 px, JPEG, no metadata). The orders
+ * module stores it.
+ */
+export async function prepareCustomerPhoto(
+  upload: Upload,
+): Promise<ProcessedImage & { filename: string }> {
+  checkType('reference', upload.data, 'photo');
+  const image = await processImage(processReference, upload.data);
+  return { ...image, filename: cleanFilename(upload.filename, 'photo.jpg') };
 }
 
 /** A reference photo: the commission's client (or the admin), until work starts. */

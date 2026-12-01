@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, formMessage } from '../api/client.ts';
 import { ordersApi } from '../api/endpoints.ts';
@@ -6,12 +6,13 @@ import { useCartPreview } from '../api/queries.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { ErrorMessage, Loading } from '../components/Loading.tsx';
 import buttonStyles from '../components/Button.module.css';
-import { useCart } from '../features/cart/CartContext.tsx';
+import { MAX_CUSTOMIZATION, useCart } from '../features/cart/CartContext.tsx';
 import { goTo } from '../features/cart/goTo.ts';
 import { CartShipping, type ShippingChoice } from '../features/cart/CartShipping.tsx';
 import { COPY } from '../content/copy.ts';
 import { usd } from '../features/shop/shopFormat.ts';
 import { NotFoundPage } from './NotFoundPage.tsx';
+import formStyles from './SimplePage.module.css';
 import styles from './CartPage.module.css';
 
 /** How many of an item the quantity menu offers: up to what's in stock (at most 20 listed). */
@@ -29,7 +30,20 @@ export function CartPage() {
   const { user } = useAuth();
   const cart = useCart();
   const [params] = useSearchParams();
-  const preview = useCartPreview(cart.lines);
+  // Prices and shipping depend only on the items and quantities, so typing a request for
+  // colors or a design (milestone 14b) doesn't price the cart again.
+  const itemsKey = cart.lines.map((l) => `${l.variantId}x${l.quantity}`).join(',');
+  const priceLines = useMemo(
+    () =>
+      itemsKey
+        ? itemsKey.split(',').map((part) => {
+            const [variantId, quantity] = part.split('x').map(Number);
+            return { variantId: variantId!, quantity: quantity! };
+          })
+        : [],
+    [itemsKey],
+  );
+  const preview = useCartPreview(priceLines);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -52,7 +66,7 @@ export function CartPage() {
   // Shipping (milestone 12c): the address and service chosen in the shipping step.
   const [shippingChoice, setShippingChoice] = useState<ShippingChoice | null>(null);
   const [shippingReset, setShippingReset] = useState(0);
-  const cartKey = cart.lines.map((l) => `${l.variantId}x${l.quantity}`).join(',');
+  const cartKey = itemsKey;
   // A changed cart is packed and priced again: the earlier choice no longer applies.
   const [choiceForCart, setChoiceForCart] = useState(cartKey);
   if (choiceForCart !== cartKey) {
@@ -141,6 +155,23 @@ export function CartPage() {
                         : `Only ${line.available} left. Lower the quantity to check out.`}
                     </p>
                   )}
+                  {line.customizable && (
+                    <div className={`${formStyles.field} ${styles.request}`}>
+                      <label htmlFor={`request-${line.variantId}`}>
+                        {COPY.shop.customization.label}
+                      </label>
+                      <textarea
+                        id={`request-${line.variantId}`}
+                        rows={2}
+                        maxLength={MAX_CUSTOMIZATION}
+                        value={
+                          cart.lines.find((l) => l.variantId === line.variantId)?.customization ??
+                          ''
+                        }
+                        onChange={(e) => cart.setCustomization(line.variantId, e.target.value)}
+                      />
+                    </div>
+                  )}
                   <div className={styles.controls}>
                     <label>
                       <span className="visually-hidden">Quantity of {line.productName}</span>
@@ -186,7 +217,7 @@ export function CartPage() {
           {user && data.delivery === 'ship' && (
             <CartShipping
               key={cartKey}
-              lines={cart.lines}
+              lines={priceLines}
               onChoose={setShippingChoice}
               resetKey={shippingReset}
             />

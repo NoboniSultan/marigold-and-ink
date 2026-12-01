@@ -35,6 +35,7 @@ const LINE: PricedLine = {
   available: 5,
   ok: true,
   photo: null,
+  customizable: false,
 };
 
 const preview = (delivery: CartPreview['delivery']): CartPreview => ({
@@ -244,12 +245,15 @@ const ORDER: Order = {
   status: 'shipped',
   items: [
     {
+      id: 1,
       variantId: 11,
       productName: 'Marigold Stickers',
       variantName: 'Single',
       unitPriceCents: 400,
       quantity: 2,
       lineCents: 800,
+      customizable: false,
+      customization: null,
     },
   ],
   subtotalCents: 800,

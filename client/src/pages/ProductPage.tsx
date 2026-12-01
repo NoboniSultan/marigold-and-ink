@@ -6,8 +6,9 @@ import { ErrorMessage, Loading } from '../components/Loading.tsx';
 import { COPY } from '../content/copy.ts';
 import { ProductImage } from '../features/shop/ProductImage.tsx';
 import { soldText, usd } from '../features/shop/shopFormat.ts';
-import { useCart } from '../features/cart/CartContext.tsx';
+import { MAX_CUSTOMIZATION, useCart } from '../features/cart/CartContext.tsx';
 import buttonStyles from '../components/Button.module.css';
+import formStyles from './SimplePage.module.css';
 import { NotFoundPage } from './NotFoundPage.tsx';
 import styles from './ProductPage.module.css';
 
@@ -22,6 +23,8 @@ export function ProductPage() {
   const [quantityText, setQuantityText] = useState('1');
   const quantity = Math.max(1, Math.min(100, Math.floor(Number(quantityText)) || 1));
   const [added, setAdded] = useState<string | null>(null);
+  // A customizable item's request for colors or a design (milestone 14b).
+  const [request, setRequest] = useState('');
   const cart = useCart();
 
   if (isPending) return <Loading label="Loading product" />;
@@ -109,6 +112,23 @@ export function ProductPage() {
             </fieldset>
           )}
 
+          {variant && variant.available && product.customizable && (
+            <div className={`${formStyles.field} ${styles.request}`}>
+              <label htmlFor="product-request">{COPY.shop.customization.label}</label>
+              <textarea
+                id="product-request"
+                value={request}
+                maxLength={MAX_CUSTOMIZATION}
+                rows={3}
+                onChange={(e) => setRequest(e.target.value)}
+                aria-describedby="product-request-hint"
+              />
+              <p id="product-request-hint" className={formStyles.hint}>
+                {COPY.shop.customization.hint}
+              </p>
+            </div>
+          )}
+
           {variant && variant.available && (
             <div className={styles.buy}>
               {!product.oneOfAKind && (
@@ -128,7 +148,11 @@ export function ProductPage() {
                 type="button"
                 className={`${buttonStyles.button} ${buttonStyles.primary}`}
                 onClick={() => {
-                  cart.add(variant.id, product.oneOfAKind ? 1 : quantity);
+                  cart.add(
+                    variant.id,
+                    product.oneOfAKind ? 1 : quantity,
+                    product.customizable ? request : undefined,
+                  );
                   setAdded(variant.name);
                 }}
               >

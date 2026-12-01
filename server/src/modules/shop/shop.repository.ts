@@ -22,6 +22,7 @@ export interface ProductRecord {
   published: boolean;
   packingTypeId: number | null;
   pickupOnly: boolean;
+  customizable: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -66,7 +67,7 @@ export interface MovementRecord {
 }
 
 const PRODUCT_COLUMNS = `id, slug, name, category, description, materials, dimensions,
-  one_of_a_kind, published, packing_type_id, pickup_only, created_at, updated_at`;
+  one_of_a_kind, published, packing_type_id, pickup_only, customizable, created_at, updated_at`;
 const VARIANT_COLUMNS = 'id, product_id, name, price_cents, stock, position, weight_oz';
 const PACKING_COLUMNS = 'id, name, length_in, width_in, height_in, weight_oz';
 const PHOTO_COLUMNS = 'id, product_id, small_key, large_key, width, height, alt_text, position';
@@ -84,6 +85,7 @@ function toProduct(row: Row): ProductRecord {
     published: row.published as boolean,
     packingTypeId: row.packing_type_id === null ? null : Number(row.packing_type_id),
     pickupOnly: row.pickup_only as boolean,
+    customizable: row.customizable as boolean,
     createdAt: row.created_at as Date,
     updatedAt: row.updated_at as Date,
   };
@@ -189,13 +191,14 @@ export interface ProductFields {
   oneOfAKind: boolean;
   packingTypeId?: number | null;
   pickupOnly?: boolean;
+  customizable?: boolean;
 }
 
 export async function insertProduct(fields: ProductFields, client: Db = pool) {
   const { rows } = await client.query(
     `INSERT INTO products (slug, name, category, description, materials, dimensions, one_of_a_kind,
-                           packing_type_id, pickup_only)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                           packing_type_id, pickup_only, customizable)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING ${PRODUCT_COLUMNS}`,
     [
       fields.slug,
@@ -207,6 +210,7 @@ export async function insertProduct(fields: ProductFields, client: Db = pool) {
       fields.oneOfAKind,
       fields.packingTypeId ?? null,
       fields.pickupOnly ?? false,
+      fields.customizable ?? false,
     ],
   );
   return toProduct(rows[0]);
@@ -223,6 +227,7 @@ const PRODUCT_UPDATABLE = {
   published: 'published',
   packingTypeId: 'packing_type_id',
   pickupOnly: 'pickup_only',
+  customizable: 'customizable',
 } as const;
 
 export async function updateProduct(

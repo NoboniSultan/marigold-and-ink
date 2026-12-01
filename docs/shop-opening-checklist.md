@@ -10,31 +10,25 @@ The shop is built (milestones 12a to 12d) but stays closed: only the admin sees 
   - a packed **weight** on every option;
   - photos with alt text.
 - [ ] Publish them. A product that ships can't be published without its packing type and weights.
+- [ ] **Customizable items** (milestone 14b): tick "Customers can request colors or a design" on the sunglasses and the greeting card, and say in each description how long a made-to-order piece takes. Stock is how many you're willing to make.
 
-## 2. Wording (yours to write; the site never invents it)
+## 2. Wording
 
-- [ ] `client/src/content/copy.ts`: `shop.intro`, `shop.empty`, and `shop.pickupNote` (all `PLACEHOLDER`).
-- [ ] `server/src/modules/orders/orders.emails.ts`: the order confirmation email's subject, opening, and pickup line. In production, an email with a placeholder is never sent, so until this is done customers get no confirmation.
-- [ ] Lines that say only commissions plant trees, now that delivered shop orders do too:
-  - `copy.ts`: "Every commission plants trees." (home), the footer line "With every commission, 25% goes toward planting trees.", and the Giving page's "25% of every commission".
-  - Optional: a line telling customers how many trees their order planted (in the backlog, waiting for your wording).
-- [ ] **Terms of service** (`client/src/content/terms.md`) cover commissions only. Add:
-  - returns and refunds for shop items, including that the tree money isn't refunded once an order has been delivered;
-  - local pickup;
-  - shipping for shop orders.
+Done in milestone 14b (drafts approved by the owner, 2026-11-30):
 
-  Also update sections 5D and 6, which tie trees to commissions.
-- [ ] **Privacy policy** (`client/src/content/privacy.md`):
-  - Digital Humani also receives order references (such as `order-12`);
-  - shop orders' shipping addresses go to Shippo and USPS;
-  - the cart is kept in the browser (`localStorage`, no personal data);
-  - update the "25% of every commission" line.
+- [x] `copy.ts`: the shop's intro, empty, and pickup lines, and the customization box.
+- [x] The order confirmation email (`orders.emails.ts`), and the owner's "New order" email.
+- [x] The tree lines on the home page, footer, and Giving page now include shop orders.
+- [x] Terms: section 5E (shop sales are final, except damage or loss; tree money after delivery), 7C (shop shipping), 8 (requests and photos), and the tree lines in 5D and 6. No local pickup for now.
+- [x] Privacy policy: section 1H (shop orders, requests, photos), the cart in `localStorage`, Shippo for shop orders, order references to Digital Humani, and the 25% line.
+
+Still optional: a line telling customers how many trees their order planted (in the backlog, waiting for your wording).
 
 ## 3. Payments and money
 
 - [ ] Stripe Dashboard → Settings → Payment methods → Link: turn off **Bank** and **Klarna** (delayed payments aren't handled; see the backlog).
 - [ ] **Sales tax:** the terms say checkout doesn't collect it. Decide how to handle it with a professional before real sales.
-- [ ] Stripe stays in **test mode**, so an open shop takes only test cards. Real sales need live Stripe, and with it live Shippo and Digital Humani production (all refused by the config today).
+- [ ] Stripe stays in **test mode**, so an open shop takes only test cards. Real sales need live Stripe, and with it live Shippo and Digital Humani production (all refused by the config today). The owner chose to go live before opening (2026-11-30): that's the next milestone.
 
 ## 4. Shipping and giving
 

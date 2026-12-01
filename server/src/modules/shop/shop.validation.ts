@@ -50,6 +50,7 @@ const productFields = {
   oneOfAKind: z.boolean(),
   packingTypeId: id.nullable(),
   pickupOnly: z.boolean(),
+  customizable: z.boolean(),
 };
 
 export const createProductBody = z
@@ -62,6 +63,7 @@ export const createProductBody = z
     oneOfAKind: z.boolean().default(false),
     packingTypeId: id.nullable().optional(),
     pickupOnly: z.boolean().optional(),
+    customizable: z.boolean().optional(),
   })
   .strict();
 

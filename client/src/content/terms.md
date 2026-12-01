@@ -1,13 +1,13 @@
 # Terms of Service
 
 **Effective Date:** November 24, 2026  
-**Last Updated:** November 24, 2026
+**Last Updated:** November 30, 2026
 
 Welcome to **Marigold & Ink**!
 
-Marigold & Ink is an independent art studio based in New York, creating personalized artwork, portraits, and handmade pieces. These Terms of Service explain the rules for using our website, requesting a commission, making payments, and receiving your artwork.
+Marigold & Ink is an independent art studio based in New York, creating personalized artwork, portraits, and handmade pieces. These Terms of Service explain the rules for using our website, requesting a commission, buying from our shop, making payments, and receiving your artwork.
 
-By accessing our website at [noboni.art](https://noboni.art), creating an account, or placing a commission order, you agree to these Terms of Service. Please read them carefully before using our services.
+By accessing our website at [noboni.art](https://noboni.art), creating an account, placing a commission order, or buying from our shop, you agree to these Terms of Service. Please read them carefully before using our services.
 
 If you do not agree with these terms, please do not use our website or place an order.
 
@@ -155,6 +155,8 @@ Shipping and packaging costs for physical artwork are separate from the commissi
 
 Any applicable shipping charges will be communicated before the final payment is collected.
 
+For shop orders, postage and packaging are shown at checkout, before you pay.
+
 ## 5. Cancellations and Refunds
 
 Because commissioned artwork is personalized and created specifically for each customer, our cancellation and refund policy depends on the stage of your order.
@@ -197,7 +199,7 @@ Any resolution will be handled in accordance with applicable consumer protection
 
 Giving back to the environment is an important part of Marigold & Ink.
 
-For every fully paid commission, **25% of the full commission price is allocated toward tree planting through Digital Humani.**
+For every fully paid commission, **25% of the full commission price is allocated toward tree planting through Digital Humani.** For every delivered shop order, 25% of the price of its items (not shipping) is allocated the same way.
 
 Once a commission is fully paid, the associated tree-planting contribution is submitted as part of our environmental commitment.
 
@@ -207,7 +209,19 @@ If a refund is approved after the tree-planting contribution has been submitted,
 
 This applies to both full and partial refunds, subject to any rights you may have under applicable law.
 
-### E. Payments for Cancelled Commissions
+### E. Shop Orders
+
+Shop items are handmade, and many are made or customized to order, so **all shop sales are final**. We do not accept returns or exchanges.
+
+If an item arrives damaged, or your package is lost in transit, please contact us as soon as you can (with a photo of the damage, if possible). We will replace the item or refund it.
+
+Handmade and customized items may vary a little from their photos and from your request for colors or a design. These variations are part of handmade work and are not considered damage (see Section 10).
+
+Once a shop order has been delivered, 25% of the price of its items goes toward tree planting (see Section 6). If that order is later refunded, the tree-planting amount is not refunded.
+
+Nothing in this section limits any rights you may have under applicable consumer protection laws.
+
+### F. Payments for Cancelled Commissions
 
 If a payment is received for a commission that has already been cancelled, the payment will be automatically refunded through the original payment method.
 
@@ -217,19 +231,19 @@ Please allow the processing time required by your bank or payment provider for t
 
 At Marigold & Ink, we believe creativity can contribute to something bigger.
 
-We dedicate **25% of the full price of every fully paid commission** toward supporting tree planting through [Digital Humani](https://www.digitalhumani.com/).
+We dedicate **25% of the full price of every fully paid commission**, and 25% of the price of the items in every delivered shop order, toward supporting tree planting through [Digital Humani](https://www.digitalhumani.com/).
 
 Here's how our giving commitment works:
 
-- A commission must be fully paid before its tree-planting contribution is submitted.
+- A commission must be fully paid, and a shop order delivered, before its tree-planting contribution is submitted.
 - We calculate the contribution based on 25% of the commission's full price.
 - The contribution is used to request trees through Digital Humani's reforestation platform.
 - Tree quantities are rounded up to the next whole tree.
-- Contributions are associated with commission references rather than customers' personal information.
+- Contributions are associated with commission or order references rather than customers' personal information.
 
 Digital Humani connects participating organizations with reforestation projects and planting partners.
 
-Our intention is to make every commission contribute to a greener future.
+Our intention is to make every commission and shop order contribute to a greener future.
 
 To learn more about our environmental commitment and why we chose Digital Humani, visit our **[Rooted in Something Bigger](/giving)** page.
 
@@ -255,7 +269,11 @@ Shipping costs and estimated delivery times will be communicated before the fina
 
 Once your artwork has been shipped, you will be responsible for providing accurate delivery information and monitoring the shipment where tracking is available.
 
-### C. Incorrect Shipping Information
+### C. Shop Orders
+
+Shop orders are currently shipped within the United States only. You choose a shipping service at checkout, and you will receive an email when your order ships, with tracking where available.
+
+### D. Incorrect Shipping Information
 
 Customers are responsible for providing a complete and accurate shipping address.
 
@@ -263,13 +281,13 @@ If an incorrect address is provided, please contact us as soon as possible.
 
 We cannot guarantee that an address can be changed after an order has shipped. Additional shipping costs resulting from an incorrect address may be the customer's responsibility.
 
-### D. Lost or Damaged Packages
+### E. Lost or Damaged Packages
 
 If your physical artwork is lost or damaged during transit, please contact us so we can investigate the issue with the shipping provider.
 
 We will make reasonable efforts to resolve shipping issues and determine an appropriate solution.
 
-Any responsibility for replacement or reimbursement will be handled in accordance with applicable law and the circumstances of the shipment.
+Any responsibility for replacement or reimbursement will be handled in accordance with applicable law and the circumstances of the shipment. For shop orders, see Section 5E.
 
 ## 8. Reference Photos and Customer Content
 
@@ -284,6 +302,8 @@ By submitting reference materials, you confirm that:
 You retain ownership of the original photographs and materials you submit.
 
 You grant Marigold & Ink permission to use those materials solely for reviewing, creating, and fulfilling your commission.
+
+The same applies to a request for colors or a design on a customizable shop item, and to the photos you add to show it: you confirm you have the right to share them, and we use them only to make and fulfill your order.
 
 We will not knowingly use your reference photographs for unrelated commercial purposes or distribute them to unrelated third parties.
 

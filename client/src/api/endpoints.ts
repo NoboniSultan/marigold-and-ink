@@ -62,6 +62,8 @@ import type {
   CheckoutInput,
   CheckoutStarted,
   Order,
+  OrderPhoto,
+  OrderPhotosResponse,
   OrderStatus,
   RefundOrderInput,
 } from '@shared/types/order.ts';
@@ -480,6 +482,15 @@ export const ordersApi = {
     request<PaginatedResponse<Order>>('/orders', { query: { page }, signal }),
   get: (id: number, signal?: AbortSignal) =>
     data(request<ApiResponse<Order>>(`/orders/${id}`, { signal })),
+  /** Photos for customizable items (milestone 14b): the order's client, or the admin. */
+  photos: (id: number, signal?: AbortSignal) =>
+    request<OrderPhotosResponse>(`/orders/${id}/photos`, { signal }),
+  uploadPhoto: (orderId: number, itemId: number, file: File) =>
+    data(
+      upload<ApiResponse<OrderPhoto>>(`/orders/${orderId}/items/${itemId}/photos`, file, file.name),
+    ),
+  removePhoto: (orderId: number, photoId: number) =>
+    request<void>(`/orders/${orderId}/photos/${photoId}`, { method: 'DELETE' }),
 };
 
 export type AdminOrderRow = Omit<

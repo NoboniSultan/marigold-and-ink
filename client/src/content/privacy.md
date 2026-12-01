@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Effective Date:** November 23, 2026  
-**Last Updated:** November 29, 2026
+**Last Updated:** November 30, 2026
 
 At **Marigold & Ink** ("we," "our," or "us"), we believe that creating art is a personal experience, and respecting your privacy is part of that experience.
 
@@ -67,6 +67,7 @@ To initiate a payment, we send Stripe the information necessary to process the t
 - Payment amount and currency.
 - A payment description, such as "Deposit for commission #12."
 - Internal payment and commission reference numbers.
+- For shop orders, each item's name and option, and the shipping charge. Requests for colors or a design are not sent to Stripe.
 
 We retain payment-related records in our database, including:
 
@@ -94,7 +95,7 @@ Previews and final artwork files are retained for one year after the commission 
 
 ### F. Shipping Information
 
-For physical commissions, we collect your US shipping address, including your name and street address, so we can prepare and deliver your order.
+For physical commissions and shop orders, we collect your US shipping address, including your name and street address, so we can prepare and deliver your order.
 
 We share this information with Shippo, our shipping service provider, to validate shipping addresses, calculate postage, purchase shipping labels, and track deliveries. Shippo may process your information as needed to provide these services.
 
@@ -107,6 +108,14 @@ If you delete your account, your name and street address are removed from your a
 ### G. Messages
 
 When you message us about a commission, the messages are stored with that commission so we can both refer back to them. Only you and the studio can read them. They are not included in our emails, and they are deleted if you delete your account.
+
+### H. Shop Orders
+
+When you buy from the shop, we keep a record of your order: the items, their prices, the shipping charge, and the order's status.
+
+Some shop items can be customized. If you ask for your own colors or design, we store your request with the order, and it appears in your order confirmation email. The studio also receives a new-order email, sent through Resend, that lists the items and your request.
+
+After checkout, you can add up to 3 photos per customized item to show what you have in mind. As with reference photos, location and camera details (metadata) are removed before storage, and the photos are kept privately in Cloudflare R2 in the United States, where only you and the studio can see them. They are deleted 90 days after the order is delivered or refunded, or when you delete your account, whichever happens first.
 
 ## 2. How We Use Your Information
 
@@ -159,7 +168,7 @@ This cookie:
 
 We do not currently use analytics cookies, advertising cookies, or behavioral tracking cookies.
 
-We also do not use browser storage technologies such as `localStorage` or `sessionStorage` to store your personal information.
+The shop cart is kept in your browser's `localStorage`: the items you chose, their quantities, and any request for colors or a design you've typed. It stays on your device and is only sent to us when you view your cart or check out. Emptying your cart removes it. We do not use browser storage for any other personal information.
 
 Our website's fonts are bundled directly with the application, so loading our pages does not require requests to Google Fonts.
 
@@ -215,11 +224,11 @@ We also use Resend to send updates about your commission, such as when your quot
 
 Marigold & Ink intends to use Digital Humani's Reforestation as a Service platform to support tree planting through our commission contributions.
 
-When this integration is enabled, Digital Humani will receive a non-personal reference associated with a fully paid commission (such as `commission-12`) and the corresponding number of trees requested.
+When this integration is enabled, Digital Humani will receive a non-personal reference associated with a fully paid commission or a delivered shop order (such as `commission-12` or `order-12`) and the corresponding number of trees requested.
 
 **We do not send Digital Humani your name, email address, payment details, or other personal customer information.**
 
-Digital Humani uses this information to facilitate the tree-planting contribution associated with the commission.
+Digital Humani uses this information to facilitate the tree-planting contribution associated with the commission or order.
 
 You can learn more about Digital Humani at [digitalhumani.com](https://www.digitalhumani.com/).
 
@@ -229,9 +238,9 @@ Each third-party provider operates under its own privacy policy and data-handlin
 
 Giving back to the environment is an important part of Marigold & Ink's mission.
 
-We dedicate 25% of every commission toward supporting tree planting through Digital Humani.
+We dedicate 25% of every commission, and 25% of the price of the items in every delivered shop order, toward supporting tree planting through Digital Humani.
 
-When the Digital Humani integration is enabled, we send a commission reference and the number of trees associated with the contribution. No personal customer information is included in this request.
+When the Digital Humani integration is enabled, we send a commission or order reference and the number of trees associated with the contribution. No personal customer information is included in this request.
 
 For more information about our environmental commitment, please visit our [Rooted in Something Bigger](/giving) page.
 
@@ -288,8 +297,9 @@ The following information is removed:
 - Your active sessions.
 - Your commission notes.
 - The messages about your commissions, from you and from us.
+- Your requests for colors or a design on shop orders, and the photos you added to them.
 
-Your existing commission and payment records remain in our database for business and financial recordkeeping purposes. These records are associated with a generic "Deleted user" label instead of your original account identity.
+Your existing commission, shop order, and payment records remain in our database for business and financial recordkeeping purposes. These records are associated with a generic "Deleted user" label instead of your original account identity.
 
 ### Information That May Remain After Deletion
 

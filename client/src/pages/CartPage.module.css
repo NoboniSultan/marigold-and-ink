@@ -122,3 +122,12 @@
     grid-column: 2;
   }
 }
+
+/* A customizable item's request box (milestone 14b). */
+.request {
+  margin-top: var(--space-2);
+}
+
+.request textarea {
+  min-height: 4rem;
+}

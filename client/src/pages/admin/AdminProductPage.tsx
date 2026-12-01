@@ -67,6 +67,7 @@ function DetailsForm({ product }: { product: AdminProduct }) {
     oneOfAKind: product.oneOfAKind,
     packingTypeId: product.packingTypeId === null ? '' : String(product.packingTypeId),
     pickupOnly: product.pickupOnly,
+    customizable: product.customizable,
   });
   const packingTypes = usePackingTypes();
   const [saved, setSaved] = useState(false);
@@ -185,6 +186,17 @@ function DetailsForm({ product }: { product: AdminProduct }) {
           onChange={(e) => set('oneOfAKind', e.target.checked)}
         />
         <span>One of a kind (a single option with a stock of 0 or 1; shown as Sold once sold)</span>
+      </label>
+      <label className={pageStyles.choice}>
+        <input
+          type="checkbox"
+          checked={form.customizable}
+          onChange={(e) => set('customizable', e.target.checked)}
+        />
+        <span>
+          Customers can request colors or a design (a box on the product page, and up to 3 photos on
+          their order)
+        </span>
       </label>
       <button type="submit" className={primary} disabled={busy}>
         {busy ? 'Saving…' : 'Save details'}

@@ -468,6 +468,21 @@ Milestone 12b ([ADR 0020](decisions/0020-shop-cart-and-checkout.md)): shop order
 | `order_refunds_restocked_check` | CHECK | Items are put back only when asked, and only after the refund succeeded. |
 | `orders_set_updated_at`, `order_refunds_set_updated_at` | Trigger | `updated_at` on every change. |
 
+### Customizable items (milestone 14b)
+
+[ADR 0026](decisions/0026-customizable-shop-items.md): the owner marks a product customizable; a customer asks for colors or a design at checkout and adds photos on the order page.
+
+| Name | Type | Why |
+| --- | --- | --- |
+| `products.customizable` | `boolean`, default false | The owner allows requests on this product. |
+| `order_items.customizable` | `boolean`, default false | Copied from the product at checkout, like its name and price. |
+| `order_items_customization_check` | CHECK | A request (`customization`) is 1–500 characters (trimmed), and only on a customizable item. Cleared when the client deletes their account. |
+| `order_item_photos` | Table | A customer's photos of a customizable item (at most 3 per item, checked by the service under the order's lock). No `updated_at`: rows are only added and deleted. |
+| `order_item_photos.order_item_id`, `.uploaded_by_user_id` | FK, `ON DELETE RESTRICT` | Photos stay with their item; accounts are anonymized, never removed. |
+| `order_item_photos_storage_key_key` | UNIQUE | One row per stored object. |
+| `order_item_photos_content_type_check`, `_size_check`, `_dimensions_check`, `_original_filename_check` | CHECK | Always JPEG (they're re-encoded); a positive size and dimensions; a name up to 200 characters, or none. |
+| `order_item_photos_item_idx` | Index | An item's photos (the count, and an order's list). |
+
 ### Shipping for shop orders (milestone 12c)
 
 [ADR 0021](decisions/0021-shop-shipping.md): shop orders ship through the same shipments, labels, and tracking as commissions, packed in the owner's mailers and boxes.

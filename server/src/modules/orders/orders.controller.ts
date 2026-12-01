@@ -9,6 +9,8 @@ import type {
   CheckoutInput,
   CheckoutStarted,
   Order,
+  OrderPhoto,
+  OrderPhotosResponse,
   OrderStatus,
   RefundOrderInput,
 } from '@shared/types/order.ts';
@@ -16,6 +18,7 @@ import type { AppAdapters } from '../../adapters/index.ts';
 import type { GivingSetup } from '../giving/giving.service.ts';
 import { sendQueuedEmails } from '../../lib/sendQueuedEmails.ts';
 import * as ordersService from './orders.service.ts';
+import * as orderPhotosService from './orderPhotos.service.ts';
 import * as labelsService from '../shipping/shipping.labels.service.ts';
 import * as trackingService from '../shipping/shipping.tracking.service.ts';
 
@@ -155,4 +158,37 @@ export async function refreshTracking(req: Request, res: Response) {
   });
   await sendQueuedEmails(req);
   await sendAdminOrder(req, res);
+}
+
+// --- Customers' photos for customizable items (milestone 14b) ---
+
+export async function listPhotos(req: Request, res: Response) {
+  const result = await orderPhotosService.listPhotos(req.user as User, orderId(req), {
+    storage: adapters(req).storage,
+  });
+  res.json(result satisfies OrderPhotosResponse);
+}
+
+/** The upload is the raw request body (express.raw); its name comes in X-Filename. */
+export async function uploadPhoto(req: Request, res: Response) {
+  const { itemId } = req.validated.params as { id: number; itemId: number };
+  const photo = await orderPhotosService.uploadPhoto(
+    req.user as User,
+    orderId(req),
+    itemId,
+    {
+      data: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+      filename: req.get('X-Filename') ?? undefined,
+    },
+    { storage: adapters(req).storage },
+  );
+  res.status(201).json({ data: photo } satisfies ApiResponse<OrderPhoto>);
+}
+
+export async function deletePhoto(req: Request, res: Response) {
+  const { photoId } = req.validated.params as { id: number; photoId: number };
+  await orderPhotosService.deletePhoto(req.user as User, orderId(req), photoId, {
+    storage: adapters(req).storage,
+  });
+  res.status(204).end();
 }
