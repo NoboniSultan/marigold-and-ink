@@ -13,6 +13,7 @@ import { formatMoney } from '../features/commissions/money.ts';
 import { ClientFiles } from '../features/files/CommissionFiles.tsx';
 import { MessageThread } from '../features/messages/MessageThread.tsx';
 import { ClientShipping, useShippingCharge } from '../features/shipping/Shipping.tsx';
+import { COPY } from '../content/copy.ts';
 
 /** Leaving the site for Stripe's page. An object so tests can replace it. */
 export const externalNavigation = {
@@ -137,6 +138,7 @@ function Details({
                 {PAYMENT_LABEL[p.type]}: {money(p.amountCents)} on{' '}
                 {new Date(p.createdAt).toLocaleDateString('en-US', { dateStyle: 'medium' })}
                 {p.shippingCents > 0 ? ` (includes ${money(p.shippingCents)} shipping)` : ''}
+                {p.taxCents > 0 ? `, plus ${money(p.taxCents)} sales tax` : ''}
                 {p.status === 'pending' ? ' (processing)' : ''}
               </li>
             ))}
@@ -244,6 +246,7 @@ function CommissionStatus({ id }: { id: number }) {
             </button>
             <p className={styles.hint}>
               You&apos;ll pay on Stripe&apos;s secure page, then come back here.
+              {meta.salesTax ? ` ${COPY.salesTaxNote}` : ''}
             </p>
           </div>
         ) : (

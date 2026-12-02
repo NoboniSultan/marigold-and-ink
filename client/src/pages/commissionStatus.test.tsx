@@ -40,6 +40,7 @@ const payment = (overrides: Partial<Payment>): Payment => ({
   type: 'deposit',
   amountCents: 4000,
   shippingCents: 0,
+  taxCents: 0,
   currency: 'usd',
   status: 'succeeded',
   refundedPaymentId: null,
@@ -50,7 +51,7 @@ const payment = (overrides: Partial<Payment>): Payment => ({
 function api({
   details = [commission('quoted')] as (CommissionDetails | MockResponse)[],
   payments = [] as Payment[],
-  meta = { paymentsEnabled: true, currency: 'usd' } as PaymentsMeta,
+  meta = { paymentsEnabled: true, currency: 'usd', salesTax: false } as PaymentsMeta,
   extra = (_call: Call): MockResponse | undefined => undefined,
 } = {}) {
   // Each GET of the commission takes the next answer (the last one repeats).
@@ -137,8 +138,21 @@ describe('Commission page', () => {
     expect(screen.getByRole('button', { name: /Pay deposit/ })).toBeEnabled();
   });
 
+  it('says sales tax is added on the payment page while Stripe Tax is on, and shows it', async () => {
+    api({
+      meta: { paymentsEnabled: true, currency: 'usd', salesTax: true },
+      payments: [payment({ taxCents: 355 })],
+    });
+    renderRoute('/commissions/12');
+
+    expect(
+      await screen.findByText(/Sales tax, where it applies, is added on the payment page\./),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/plus \$3\.55 sales tax/)).toBeInTheDocument();
+  });
+
   it('says online payment opens soon while payments are off', async () => {
-    api({ meta: { paymentsEnabled: false, currency: 'usd' } });
+    api({ meta: { paymentsEnabled: false, currency: 'usd', salesTax: false } });
     renderRoute('/commissions/12');
 
     expect(await screen.findByText('Online payment opens soon.')).toBeInTheDocument();

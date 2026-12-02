@@ -65,7 +65,8 @@ export function AdminReportPage() {
       <p className={styles.muted}>
         Months are in New York time. Sales are deposits and final payments received, shipping
         included (shown on its own too); trees are counted when Digital Humani accepts them, and
-        paid when you record their invoice.
+        paid when you record their invoice. Sales tax is collected for the state, so it's left out
+        of sales and shown on its own (less what refunds gave back).
       </p>
 
       {report.isPending && <Loading label="Loading the report" />}
@@ -97,6 +98,9 @@ export function AdminReportPage() {
                   Net sales
                 </th>
                 <th scope="col" className={styles.number}>
+                  Sales tax
+                </th>
+                <th scope="col" className={styles.number}>
                   Trees ordered
                 </th>
                 <th scope="col" className={styles.number}>
@@ -118,6 +122,9 @@ export function AdminReportPage() {
                   <td className={styles.number}>{money(row.shopRefundsCents)}</td>
                   <td className={styles.number}>{money(row.netSalesCents)}</td>
                   <td className={styles.number}>
+                    {money(row.taxCollectedCents - row.taxRefundedCents)}
+                  </td>
+                  <td className={styles.number}>
                     {row.treesOrdered} ({money(row.treesOrderedCents)})
                   </td>
                   <td className={styles.number}>{money(row.donationsPaidCents)}</td>
@@ -134,6 +141,9 @@ export function AdminReportPage() {
                 <td className={styles.number}>{money(sum((r) => r.shopSalesCents))}</td>
                 <td className={styles.number}>{money(sum((r) => r.shopRefundsCents))}</td>
                 <td className={styles.number}>{money(sum((r) => r.netSalesCents))}</td>
+                <td className={styles.number}>
+                  {money(sum((r) => r.taxCollectedCents - r.taxRefundedCents))}
+                </td>
                 <td className={styles.number}>
                   {sum((r) => r.treesOrdered)} ({money(sum((r) => r.treesOrderedCents))})
                 </td>
