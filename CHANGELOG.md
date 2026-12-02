@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), wit
 
 - The owner confirmed the last business values: `COMMISSION_REVISION_LIMIT=2` and `PACKAGING_FEE_CENTS=400` ($4). No placeholders are left among them.
 - Gallery and sketchbook (owner's request, 2026-12-02): Hand-Painted Sunglasses is off the gallery (it's in the shop); John Wilson Replica, Rekha, and Paaner Adda stay in the gallery but leave the 3D sketchbook; Betrayal now comes right after Once Upon a Time (Rimjhim moves after Betrayal).
+- The Home sketchbook (owner's request, 2026-12-02): it sits on the owner's marigold background image instead of the black chalkboard, and its covers are black instead of Ink. The page-turn hint is white on translucent Ink so it stays readable on the lighter background.
 
 ## [0.24.0] - 2026-12-02 (Milestone 14e: test-mode banner)
 
