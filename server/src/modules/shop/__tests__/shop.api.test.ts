@@ -57,7 +57,7 @@ describe('the shop before it opens', () => {
     const client = await loggedInAgent(app);
 
     expect((await request(app).get('/api/v1/shop')).body).toEqual({
-      data: { open: false, salesTax: false },
+      data: { open: false, salesTax: false, testPayments: false },
     });
     for (const agent of [request(app), client.agent]) {
       const list = await agent.get('/api/v1/shop/products');

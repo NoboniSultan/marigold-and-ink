@@ -59,6 +59,11 @@ export interface ShopStatus {
   open: boolean;
   /** Stripe adds sales tax at checkout (milestone 14d). */
   salesTax: boolean;
+  /**
+   * Payments are on but in test mode (PAYMENTS_MODE=test): only Stripe's test cards work and
+   * nothing is charged. The site shows a banner saying so (milestone 14e).
+   */
+  testPayments: boolean;
 }
 
 // --- Admin ---

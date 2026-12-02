@@ -4,6 +4,7 @@
  * with, which webhook events are acted on, and what the reports and tree totals count.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import request from 'supertest';
 
 const mode = vi.hoisted(() => ({ live: false }));
 vi.mock('../../../lib/paymentMode.ts', () => ({ isLive: () => mode.live }));
@@ -193,5 +194,24 @@ describe('what the totals count', () => {
     const { rows } = await pool.query('SELECT livemode FROM donations WHERE id = $1', [pending[0]]);
     expect(pending).toHaveLength(1);
     expect(rows[0].livemode).toBe(true);
+  });
+});
+
+describe("the site's test-mode flag (milestone 14e)", () => {
+  const flag = async (target = app) =>
+    (await request(target).get('/api/v1/shop')).body.data.testPayments;
+
+  it('is on while payments take test cards, so the site can say nothing is charged', async () => {
+    expect(await flag()).toBe(true);
+  });
+
+  it('is off in live mode', async () => {
+    mode.live = true;
+    expect(await flag()).toBe(false);
+  });
+
+  it('is off while payments are switched off (nobody can pay)', async () => {
+    const noPayments = createApp({ adapters: { email: null, google: null, payments: null } });
+    expect(await flag(noPayments)).toBe(false);
   });
 });

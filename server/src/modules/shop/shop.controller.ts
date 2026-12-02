@@ -16,6 +16,7 @@ import type {
 } from '@shared/types/shop.ts';
 import type { AppAdapters } from '../../adapters/index.ts';
 import * as shopService from './shop.service.ts';
+import { isLive } from '../../lib/paymentMode.ts';
 
 type User = { id: number; role: 'client' | 'admin' };
 type ListQuery = { category?: ProductCategory; page: number; pageSize: number };
@@ -35,8 +36,13 @@ const sendProduct = (res: Response, product: AdminProduct, status = 200) =>
 // --- Public ---
 
 export function status(req: Request, res: Response) {
+  const paymentsOn = Boolean((req.app.locals.adapters as AppAdapters).payments);
   res.json({
-    data: { open: shopOpen(req).shopOpen, salesTax: Boolean(req.app.locals.salesTax) },
+    data: {
+      open: shopOpen(req).shopOpen,
+      salesTax: Boolean(req.app.locals.salesTax),
+      testPayments: paymentsOn && !isLive(),
+    },
   } satisfies ApiResponse<ShopStatus>);
 }
 
