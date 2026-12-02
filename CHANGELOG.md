@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [Unreleased]
+
+### Changed
+
+- The owner confirmed the last business values: `COMMISSION_REVISION_LIMIT=2` and `PACKAGING_FEE_CENTS=400` ($4). No placeholders are left among them.
+
 ## [0.24.0] - 2026-12-02 (Milestone 14e: test-mode banner)
 
 ### Added

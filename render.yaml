@@ -96,8 +96,8 @@ services:
         sync: false
       - key: PAYMENT_CURRENCY
         value: usd
-      # Business settings, not secrets. The deposit (50%) was confirmed by the owner on
-      # 2026-12-02. ⚠️ The revision limit is a PLACEHOLDER until the owner sets it.
+      # Business settings, not secrets, confirmed by the owner on 2026-12-02: a 50% deposit
+      # and 2 included revisions.
       - key: DEPOSIT_PERCENT
         value: '50'
       - key: COMMISSION_REVISION_LIMIT

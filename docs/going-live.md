@@ -24,12 +24,12 @@ How to switch the site from test money to real money ([ADR 0027](decisions/0027-
 
 ## 2. Your business values (Render → the API service → Environment)
 
-These are yours to set; the current ones were placeholders. Check each before the switch:
+These are yours to set. All four are confirmed:
 
 - [x] `DEPOSIT_PERCENT`: the share of a quote paid up front. **50** (confirmed 2026-12-02).
-- [ ] `COMMISSION_REVISION_LIMIT`: revisions included in a commission.
+- [x] `COMMISSION_REVISION_LIMIT`: revisions included in a commission. **2** (confirmed 2026-12-02).
 - [x] `DONATION_PERCENT`: the share that goes to trees. **25** (confirmed 2026-12-02).
-- [ ] `PACKAGING_FEE_CENTS`: added to every shipment's postage, in cents.
+- [x] `PACKAGING_FEE_CENTS`: added to every shipment's postage, in cents. **400** ($4, confirmed 2026-12-02); check Render has `400`.
 
 Commission prices: you write each quote's price on the admin commission page, so there's no price list to set.
 
