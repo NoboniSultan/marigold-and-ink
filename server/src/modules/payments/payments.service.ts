@@ -10,7 +10,12 @@
  * Amounts always come from the stored quote (commission.depositCents / balanceCents),
  * never from the request. A physical commission's final payment also adds the shipping the
  * client chose (milestone 11, priced by the shipping service; see shipping.service.ts).
+ *
+ * Sales tax (milestone 14d, ADR 0028): with Stripe Tax on, Stripe adds tax on top of these
+ * amounts. Every amount stored stays before tax; the tax is kept beside it (`taxCents`),
+ * and a refund gives back its share of the tax (lib/money.js).
  */
+import type { ShippingAddress } from '@shared/types/shipping.ts';
 import { config } from '../../config/env.js';
 import { withTransaction } from '../../db/transaction.ts';
 import {
@@ -34,10 +39,11 @@ import { refundableCents } from '../giving/giving.calculator.ts';
 import * as givingService from '../giving/giving.service.ts';
 import * as shippingService from '../shipping/shipping.service.ts';
 import type { ShippingSetup } from '../../adapters/shippo.ts';
-import { sumCents } from '../../lib/money.js';
+import { sumCents, taxShareCents } from '../../lib/money.js';
 import { canTransition, type Actor } from '../commissions/commissions.stateMachine.ts';
 import * as paymentsRepository from './payments.repository.ts';
 import type { PaymentRecord } from './payments.repository.ts';
+import * as stripeCustomersRepository from './stripeCustomers.repository.ts';
 import type { PoolClient } from 'pg';
 
 /** How long a Stripe Checkout page stays payable (Stripe allows 30 minutes to 24 hours). */
@@ -61,6 +67,59 @@ interface SessionUser {
   id: number;
   email: string;
   role: 'client' | 'admin';
+}
+
+/**
+ * Stripe Tax at checkout (milestone 14d, ADR 0028), or null when it's off. The tax codes
+ * are the owner's (from their tax professional); null means Stripe's preset code.
+ */
+export interface SalesTax {
+  digitalTaxCode: string | null;
+  shopTaxCode: string | null;
+}
+
+/**
+ * The client's Stripe customer record, created or updated with the delivery address so
+ * Stripe Tax charges the tax of the place the order goes to. One per account and mode.
+ * `key` makes the Stripe call safe to retry (one per payment or order).
+ */
+export async function customerForDelivery(
+  user: { id: number; email: string },
+  address: ShippingAddress,
+  gateway: PaymentGateway,
+  key: string,
+  tx: PoolClient,
+): Promise<string> {
+  const livemode = isLive();
+  const existing = await stripeCustomersRepository.find(user.id, livemode, tx);
+  const { id } = await viaGateway(() =>
+    gateway.saveCustomer(
+      { customerId: existing, email: user.email, address },
+      { idempotencyKey: `customer-${key}` },
+    ),
+  );
+  if (id !== existing) await stripeCustomersRepository.save(user.id, livemode, id, tx);
+  return id;
+}
+
+/**
+ * Account deletion: removes the client's customer records here, inside the deletion's
+ * transaction, and returns this mode's IDs to delete in Stripe once it has committed.
+ */
+export function takeCustomersForDeletedClient(userId: number, { client }: { client: PoolClient }) {
+  return stripeCustomersRepository.takeForUser(userId, isLive(), client);
+}
+
+/** Deletes customers in Stripe after an account deletion. Never throws: leftovers are logged. */
+export async function deleteStripeCustomers(ids: string[], gateway: PaymentGateway | null) {
+  if (!gateway) return;
+  for (const id of ids) {
+    try {
+      await gateway.deleteCustomer(id);
+    } catch (err) {
+      logger.warn({ err, customerId: id }, 'could not delete a Stripe customer');
+    }
+  }
 }
 
 /** What a commission has to be in for each payment, and where it goes once paid. */
@@ -104,6 +163,7 @@ export async function startCheckout(
   type: IncomingPaymentType,
   gatewayOrNull: PaymentGateway | null,
   shipping: ShippingSetup | null = null,
+  salesTax: SalesTax | null = null,
 ): Promise<{ url: string; expiresAt: Date; reused: boolean }> {
   const { gateway, currency } = requireGateway(gatewayOrNull);
   const stage = STAGES[type];
@@ -168,6 +228,22 @@ export async function startCheckout(
       tx,
     );
     const returnTo = `${config.publicUrl}/commissions/${commissionId}`;
+    // Sales tax: digital work may have its own code; a shipped piece is taxed where it goes.
+    const tax = salesTax
+      ? {
+          productTaxCode: commission.fulfillmentType === 'digital' ? salesTax.digitalTaxCode : null,
+        }
+      : null;
+    const customerId =
+      tax && shippingCharge?.address
+        ? await customerForDelivery(
+            user,
+            shippingCharge.address,
+            gateway,
+            `payment-${payment.id}`,
+            tx,
+          )
+        : null;
     const session = await viaGateway(() =>
       gateway.createCheckoutSession(
         {
@@ -181,11 +257,13 @@ export async function startCheckout(
             ? {
                 lines: [
                   { name: description, amountCents: stageCents },
-                  { name: shippingCharge.label, amountCents: shippingCents },
+                  { name: shippingCharge.label, amountCents: shippingCents, shipping: true },
                 ],
               }
             : {}),
           customerEmail: user.email,
+          tax,
+          customerId,
           successUrl: `${returnTo}?payment=success`,
           cancelUrl: `${returnTo}?payment=cancelled`,
           expiresAt: checkoutExpiry(quoteExpiresAt, now),
@@ -215,6 +293,7 @@ export function toPublicPayment(payment: PaymentRecord, forAdmin: boolean) {
     type: payment.type,
     amountCents: payment.amountCents,
     shippingCents: payment.shippingCents,
+    taxCents: payment.taxCents,
     currency: payment.currency,
     status: payment.status,
     refundedPaymentId: payment.refundedPaymentId,
@@ -275,8 +354,8 @@ export async function refund(
       });
     }
 
-    const paymentRemaining =
-      payment.amountCents - (await paymentsRepository.refundedOrPendingCents(paymentId, tx));
+    const earlier = await paymentsRepository.refundedOrPending(paymentId, tx);
+    const paymentRemaining = payment.amountCents - earlier.cents;
     // Tree money is never refunded: once a commission is fully paid, its trees are recorded
     // and can't be un-requested (ADR 0013), so the whole commission's refunds stop short of it.
     const withheldForTreesCents = await givingService.withheldForTreesCents(commissionId, {
@@ -313,11 +392,20 @@ export async function refund(
       );
     }
 
+    // Its share of the sales tax goes back too (ADR 0028).
+    const taxCents = taxShareCents({
+      refundCents: amount,
+      baseCents: payment.amountCents,
+      taxCents: payment.taxCents,
+      refundedBaseCents: earlier.cents,
+      refundedTaxCents: earlier.taxCents,
+    });
     const row = await paymentsRepository.insertRefund(
       {
         commissionId,
         refundedPaymentId: payment.id,
         amountCents: amount,
+        taxCents,
         currency: payment.currency,
         paymentIntentId: payment.stripePaymentIntentId,
         stripeRefundId: null,
@@ -331,7 +419,7 @@ export async function refund(
       gateway.createRefund(
         {
           paymentIntentId: payment.stripePaymentIntentId!,
-          amountCents: amount,
+          amountCents: amount + taxCents,
           refundPaymentId: row.id,
           commissionId,
         },

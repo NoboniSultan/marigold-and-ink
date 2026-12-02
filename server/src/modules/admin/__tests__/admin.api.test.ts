@@ -385,6 +385,8 @@ describe('GET /api/v1/admin/reports/monthly', () => {
       shopSalesCents: 0,
       shopRefundsCents: 0,
       netSalesCents: 10000,
+      taxCollectedCents: 0,
+      taxRefundedCents: 0,
       treesOrdered: 25,
       treesOrderedCents: 2500,
       donationsPaidCents: 0,
@@ -399,6 +401,8 @@ describe('GET /api/v1/admin/reports/monthly', () => {
       month: '2025-03',
       refundsCents: 2000,
       netSalesCents: -2000,
+      taxCollectedCents: 0,
+      taxRefundedCents: 0,
       donationsPaidCents: 2500,
       donationsOwedAtMonthEndCents: 0,
     });
@@ -428,9 +432,9 @@ describe('GET /api/v1/admin/reports/monthly.csv', () => {
     expect(res.headers['content-disposition']).toContain('marigold-and-ink-report-2025.csv');
     const lines = res.text.trim().split('\r\n');
     expect(lines[0]).toBe(
-      'Month,Commission sales (USD),Of which shipping (USD),Commission refunds (USD),Shop sales (USD),Shop refunds (USD),Net sales (USD),Trees ordered,Trees ordered (USD),Donations paid (USD),Donations owed at month end (USD)',
+      'Month,Commission sales (USD),Of which shipping (USD),Commission refunds (USD),Shop sales (USD),Shop refunds (USD),Net sales (USD),Sales tax collected (USD),Sales tax refunded (USD),Trees ordered,Trees ordered (USD),Donations paid (USD),Donations owed at month end (USD)',
     );
-    expect(lines[1]).toBe('2025-01,0.00,0.00,0.00,0.00,0.00,0.00,0,0.00,0.00,0.00');
+    expect(lines[1]).toBe('2025-01,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0,0.00,0.00,0.00');
     expect(lines).toHaveLength(14); // header, 12 months, total
     expect(lines.at(-1)).toMatch(/^Total,/);
   });

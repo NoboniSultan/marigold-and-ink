@@ -51,6 +51,8 @@ export function createApp({
   donationPercent = config.giving?.donationPercent ?? null,
   // The shop (ADR 0019): closed (admin-only preview) until SHOP_OPEN=true.
   shopOpen = config.shopOpen,
+  // Stripe Tax at checkout (milestone 14d, ADR 0028); null = no sales tax.
+  salesTax = config.stripe?.tax ?? null,
   canonicalUrl = config.nodeEnv === 'production' ? config.publicUrl : null,
   fileOrigin = config.files
     ? `https://${config.files.bucket}.${config.files.accountId}.r2.cloudflarestorage.com`
@@ -60,6 +62,7 @@ export function createApp({
   app.locals.adapters = adapters;
   app.locals.donationPercent = donationPercent;
   app.locals.shopOpen = shopOpen;
+  app.locals.salesTax = salesTax;
   // Runs after a status change through the generic endpoint. Wired here so the commissions
   // module needn't know about payments: a cancelled commission's open Stripe Checkout pages
   // are closed so they can't be paid.

@@ -58,6 +58,7 @@ export async function checkout(req: Request, res: Response) {
       gateway: adapters(req).payments,
       shopOpen: shopOpen(req),
       shipping: adapters(req).shipping,
+      salesTax: req.app.locals.salesTax ?? null,
     },
   );
   // An earlier checkout found paid on the way queues its confirmation.

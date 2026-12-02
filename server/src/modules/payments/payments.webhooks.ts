@@ -13,6 +13,7 @@
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../db/transaction.ts';
 import { logger } from '../../lib/logger.js';
+import { splitRefundCents } from '../../lib/money.js';
 import { isLive } from '../../lib/paymentMode.ts';
 import type {
   PaymentEvent,
@@ -101,13 +102,17 @@ async function onCheckoutCompleted(
   const commission = await commissionsService.lockCommission(found.commissionId, tx);
   const payment = (await paymentsRepository.findById(found.id, tx))!; // re-read under the lock
   if (payment.status === 'succeeded') return;
-  if (session.amountCents !== payment.amountCents || session.currency !== payment.currency) {
+  // Stripe's total includes any sales tax it added (milestone 14d), kept beside the amount.
+  if (
+    (session.amountCents ?? 0) - session.taxCents !== payment.amountCents ||
+    session.currency !== payment.currency
+  ) {
     logger.error(
       { sessionId: session.id, paymentId: payment.id },
       'Stripe amount differs from the recorded payment',
     );
   }
-  await paymentsRepository.markSucceeded(payment.id, session.paymentIntentId, tx);
+  await paymentsRepository.markSucceeded(payment.id, session.paymentIntentId, session.taxCents, tx);
 
   const waitingFor = payment.type === 'deposit' ? 'quoted' : 'awaiting_final_payment';
   if (commission.status === waitingFor) {
@@ -148,7 +153,7 @@ async function onCheckoutCompleted(
   const refund = await gateway.createRefund(
     {
       paymentIntentId: session.paymentIntentId,
-      amountCents: payment.amountCents,
+      amountCents: payment.amountCents + session.taxCents,
       refundPaymentId: null,
       commissionId: commission.id,
     },
@@ -159,6 +164,7 @@ async function onCheckoutCompleted(
       commissionId: commission.id,
       refundedPaymentId: payment.id,
       amountCents: payment.amountCents,
+      taxCents: session.taxCents,
       currency: payment.currency,
       paymentIntentId: session.paymentIntentId,
       stripeRefundId: refund.id,
@@ -218,11 +224,21 @@ async function onRefundChanged(refund: RefundInfo, tx: PoolClient) {
 
   let row = await paymentsRepository.findRefundByStripeId(refund.id, tx);
   if (!row) {
+    // Stripe's amount includes the tax it gives back (milestone 14d): split it.
+    const earlier = await paymentsRepository.refundedOrPending(original.id, tx);
+    const split = splitRefundCents({
+      grossCents: refund.amountCents,
+      baseCents: original.amountCents,
+      taxCents: original.taxCents,
+      refundedBaseCents: earlier.cents,
+      refundedTaxCents: earlier.taxCents,
+    });
     row = await paymentsRepository.insertRefund(
       {
         commissionId: original.commissionId,
         refundedPaymentId: original.id,
-        amountCents: refund.amountCents,
+        amountCents: split.baseCents,
+        taxCents: split.taxCents,
         currency: refund.currency,
         paymentIntentId: refund.paymentIntentId,
         stripeRefundId: refund.id,

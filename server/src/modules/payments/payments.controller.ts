@@ -22,6 +22,7 @@ export async function startCheckout(req: Request, res: Response) {
     type,
     gateway(req),
     (req.app.locals.adapters as AppAdapters).shipping ?? null,
+    (req.app.locals.salesTax as paymentsService.SalesTax | null) ?? null,
   );
   res.status(result.reused ? 200 : 201).json({ data: result });
 }
@@ -35,6 +36,7 @@ export async function list(req: Request, res: Response) {
     meta: {
       paymentsEnabled: gateway(req) !== null && config.stripe !== null,
       currency: config.paymentCurrency,
+      salesTax: Boolean(req.app.locals.salesTax),
     },
   } satisfies { data: unknown[]; meta: PaymentsMeta });
 }

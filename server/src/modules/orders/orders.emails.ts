@@ -46,7 +46,10 @@ export function orderConfirmationEmail(
     id: number;
     items: EmailItem[];
     shippingCents: number;
+    /** Sales tax (milestone 14d); the line is left out when there's none. */
+    taxCents: number;
     pickup: boolean;
+    /** What was paid, tax included. */
     totalCents: number;
     pageUrl: string;
   },
@@ -57,6 +60,7 @@ export function orderConfirmationEmail(
     `Order #${order.id}:`,
     ...order.items.flatMap((item) => [itemLine(item), ...requestLines(item)]),
     order.pickup ? copy.pickup : `Shipping & packaging: ${formatCents(order.shippingCents)}`,
+    ...(order.taxCents > 0 ? [`Sales tax: ${formatCents(order.taxCents)}`] : []),
     `Total: ${formatCents(order.totalCents)}`,
     ...(order.items.some((item) => item.customizable) ? [copy.customized] : []),
     `Your order: ${order.pageUrl}`,

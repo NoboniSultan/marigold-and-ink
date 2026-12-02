@@ -1,5 +1,6 @@
 import * as usersService from './users.service.ts';
 import * as accountService from '../auth/auth.account.service.ts';
+import * as paymentsService from '../payments/payments.service.ts';
 import * as ordersService from '../orders/orders.service.ts';
 import * as filesService from '../files/files.service.ts';
 import { logger } from '../../lib/logger.js';
@@ -60,9 +61,12 @@ export async function exportMe(req, res) {
 }
 
 export async function deleteMe(req, res) {
-  const { canceled, removedFileKeys, canceledOrderSessions } = await accountService.deleteAccount(
-    req.user.id,
-    req.validated.body,
+  const { canceled, removedFileKeys, canceledOrderSessions, stripeCustomerIds } =
+    await accountService.deleteAccount(req.user.id, req.validated.body);
+  // Their Stripe customer records, with the delivery address (best effort; milestone 14d).
+  await paymentsService.deleteStripeCustomers(
+    stripeCustomerIds,
+    req.app.locals.adapters?.payments ?? null,
   );
   // Unpaid shop orders ended with the account; close their Stripe pages (best effort).
   await ordersService.expireCheckoutPages(canceledOrderSessions, req.app.locals.adapters?.payments);

@@ -224,6 +224,7 @@ export async function deleteAccount(
   canceled: Commission[];
   removedFileKeys: string[];
   canceledOrderSessions: string[];
+  stripeCustomerIds: string[];
 }> {
   return withTransaction(async (client) => {
     const record = await usersService.findForAuthById(userId, { client, forUpdate: true });
@@ -269,7 +270,11 @@ export async function deleteAccount(
     await notificationsService.deleteEmailsForUser(userId, { client });
     // Their commissions' message threads, both sides (milestone 14, ADR 0025).
     await messagesService.deleteForDeletedClient(userId, { client });
+    // Their Stripe customer records (milestone 14d): deleted in Stripe after the commit.
+    const stripeCustomerIds = await paymentsService.takeCustomersForDeletedClient(userId, {
+      client,
+    });
     await usersService.anonymize(userId, { client });
-    return { canceled, removedFileKeys, canceledOrderSessions };
+    return { canceled, removedFileKeys, canceledOrderSessions, stripeCustomerIds };
   });
 }

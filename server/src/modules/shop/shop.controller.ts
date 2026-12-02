@@ -35,7 +35,9 @@ const sendProduct = (res: Response, product: AdminProduct, status = 200) =>
 // --- Public ---
 
 export function status(req: Request, res: Response) {
-  res.json({ data: { open: shopOpen(req).shopOpen } } satisfies ApiResponse<ShopStatus>);
+  res.json({
+    data: { open: shopOpen(req).shopOpen, salesTax: Boolean(req.app.locals.salesTax) },
+  } satisfies ApiResponse<ShopStatus>);
 }
 
 export async function list(req: Request, res: Response) {

@@ -12,6 +12,11 @@ export interface Payment {
   amountCents: number;
   /** The part of a final payment that paid for shipping and packaging (0 otherwise). */
   shippingCents: number;
+  /**
+   * Sales tax, beside `amountCents` (milestone 14d): what Stripe added to a payment, or what
+   * a refund gave back. 0 without tax.
+   */
+  taxCents: number;
   /** Lowercase ISO code, e.g. 'usd'. */
   currency: string;
   status: PaymentStatus;
@@ -27,6 +32,8 @@ export interface PaymentsMeta {
   /** False until Stripe is configured; the site then says online payment opens soon. */
   paymentsEnabled: boolean;
   currency: string | null;
+  /** Stripe adds sales tax at checkout (milestone 14d). */
+  salesTax: boolean;
 }
 
 export interface PaymentsResponse {
