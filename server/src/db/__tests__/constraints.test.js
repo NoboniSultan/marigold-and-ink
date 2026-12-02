@@ -1743,3 +1743,57 @@ describe('customizable shop items (milestone 14b)', () => {
     );
   });
 });
+
+describe('sales tax (milestone 14d)', () => {
+  it('refuses negative tax on payments, orders, and order refunds', async () => {
+    await expectViolation(
+      createPayment({ taxCents: -1 }),
+      CHECK_VIOLATION,
+      'payments_tax_cents_check',
+    );
+    await expectViolation(createOrder({ taxCents: -1 }), CHECK_VIOLATION, 'orders_tax_cents_check');
+    const order = await createOrder();
+    await expectViolation(
+      pool.query(
+        `INSERT INTO order_refunds (order_id, amount_cents, status, reason, restock, tax_cents)
+         VALUES ($1, 100, 'pending', 'x', false, -1)`,
+        [order.id],
+      ),
+      CHECK_VIOLATION,
+      'order_refunds_tax_cents_check',
+    );
+  });
+
+  it('keeps one Stripe customer per account and mode, with a real customer ID', async () => {
+    const user = await createUser();
+    const add = (livemode, id) =>
+      pool.query(
+        'INSERT INTO stripe_customers (user_id, livemode, stripe_customer_id) VALUES ($1, $2, $3)',
+        [user.id, livemode, id],
+      );
+    await add(false, 'cus_test1');
+    await add(true, 'cus_live1');
+    await expectViolation(
+      add(false, 'cus_test2'),
+      UNIQUE_VIOLATION,
+      'stripe_customers_user_mode_key',
+    );
+    const other = await createUser();
+    await expectViolation(
+      pool.query(
+        'INSERT INTO stripe_customers (user_id, livemode, stripe_customer_id) VALUES ($1, false, $2)',
+        [other.id, 'cus_test1'],
+      ),
+      UNIQUE_VIOLATION,
+      'stripe_customers_stripe_customer_id_key',
+    );
+    await expectViolation(
+      pool.query(
+        'INSERT INTO stripe_customers (user_id, livemode, stripe_customer_id) VALUES ($1, false, $2)',
+        [other.id, 'not-a-customer'],
+      ),
+      CHECK_VIOLATION,
+      'stripe_customers_id_format_check',
+    );
+  });
+});

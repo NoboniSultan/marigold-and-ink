@@ -15,6 +15,7 @@ import {
   PaymentGatewayError,
   type CheckoutRequest,
   type CheckoutStatus,
+  type CustomerAddress,
   type OrderCheckoutRequest,
   type PaymentGateway,
   type RefundInfo,
@@ -28,6 +29,13 @@ export function fakeStripe() {
     orderCheckout: [] as { request: OrderCheckoutRequest; idempotencyKey: string }[],
     expired: [] as string[],
     statusLookups: [] as string[],
+    customers: [] as {
+      customerId: string | null;
+      email: string;
+      address: CustomerAddress;
+      idempotencyKey: string;
+    }[],
+    deletedCustomers: [] as string[],
     refunds: [] as {
       paymentIntentId: string;
       amountCents: number;
@@ -35,7 +43,13 @@ export function fakeStripe() {
       orderId?: number;
     }[],
   };
-  const failNext = { checkout: false, refund: false, expire: false, status: false };
+  const failNext = {
+    checkout: false,
+    refund: false,
+    expire: false,
+    status: false,
+    deleteCustomer: false,
+  };
   /** What getCheckoutStatus answers, by session ID (default: expired, unpaid). */
   const sessionStatus = new Map<string, CheckoutStatus>();
   let refundStatus: RefundInfo['status'] = 'succeeded';
@@ -97,6 +111,17 @@ export function fakeStripe() {
         refundPaymentId: request.refundPaymentId,
       };
     },
+    async saveCustomer(request, { idempotencyKey }) {
+      calls.customers.push({ ...request, idempotencyKey });
+      return { id: request.customerId ?? `cus_test${calls.customers.length}` };
+    },
+    async deleteCustomer(customerId) {
+      if (failNext.deleteCustomer) {
+        failNext.deleteCustomer = false;
+        throw new PaymentGatewayError('Stripe customer deletion failed: test outage');
+      }
+      calls.deletedCustomers.push(customerId);
+    },
     parseWebhook: createWebhookParser(TEST_WEBHOOK_SECRET),
   };
 
@@ -144,13 +169,17 @@ export function checkoutCompleted({
   currency = 'usd',
   paid = true,
   eventId,
+  taxCents = 0,
 }: {
   sessionId: string;
+  /** Charged in all, tax included. */
   amountCents: number;
   paymentIntentId?: string;
   currency?: string;
   paid?: boolean;
   eventId?: string;
+  /** Sales tax Stripe added (milestone 14d). */
+  taxCents?: number;
 }) {
   return event(
     'checkout.session.completed',
@@ -162,6 +191,7 @@ export function checkoutCompleted({
       payment_status: paid ? 'paid' : 'unpaid',
       payment_intent: paymentIntentId,
       amount_total: amountCents,
+      total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: taxCents },
       currency,
       metadata: {},
     },

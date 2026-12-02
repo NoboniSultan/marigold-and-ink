@@ -13,6 +13,28 @@ import Stripe from 'stripe';
 
 export type IncomingPaymentType = 'deposit' | 'final';
 
+/**
+ * Sales tax on a Checkout page (milestone 14d, ADR 0028): Stripe Tax adds it on top of the
+ * prices. `productTaxCode` applies to the items (null: the preset code in Stripe's Tax
+ * settings); shipping lines always carry Stripe's shipping code.
+ */
+export interface CheckoutTax {
+  productTaxCode: string | null;
+}
+
+/** Stripe's tax code for shipping charges. */
+export const SHIPPING_TAX_CODE = 'txcd_92010001';
+
+/** A US delivery address for a Stripe customer record (so Stripe Tax can use it). */
+export interface CustomerAddress {
+  name: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+}
+
 export interface CheckoutRequest {
   paymentId: number;
   commissionId: number;
@@ -25,8 +47,12 @@ export interface CheckoutRequest {
    * The lines shown on Stripe's page, when there's more than one (the balance, then
    * shipping). They add up to amountCents. Without them, one line named `description`.
    */
-  lines?: { name: string; amountCents: number }[];
+  lines?: { name: string; amountCents: number; shipping?: boolean }[];
   customerEmail: string;
+  /** Sales tax (null or absent: none). */
+  tax?: CheckoutTax | null;
+  /** The client's Stripe customer, holding their delivery address (taxed orders only). */
+  customerId?: string | null;
   successUrl: string;
   cancelUrl: string;
   expiresAt: Date;
@@ -37,8 +63,10 @@ export interface OrderCheckoutRequest {
   orderId: number;
   currency: string;
   /** Each item with its unit price and quantity; they add up to the order's total. */
-  lines: { name: string; unitAmountCents: number; quantity: number }[];
+  lines: { name: string; unitAmountCents: number; quantity: number; shipping?: boolean }[];
   customerEmail: string;
+  tax?: CheckoutTax | null;
+  customerId?: string | null;
   successUrl: string;
   cancelUrl: string;
   expiresAt: Date;
@@ -49,6 +77,8 @@ export interface CheckoutStatus {
   status: 'open' | 'complete' | 'expired';
   paid: boolean;
   paymentIntentId: string | null;
+  /** The sales tax Stripe added (0 without tax). */
+  taxCents?: number;
 }
 
 export interface CheckoutSession {
@@ -79,7 +109,10 @@ export type PaymentEvent = { id: string; stripeType: string; livemode: boolean }
         id: string;
         paid: boolean;
         paymentIntentId: string | null;
+        /** What was charged, tax included. */
         amountCents: number | null;
+        /** The sales tax Stripe added (milestone 14d); 0 without tax. */
+        taxCents: number;
         currency: string | null;
       };
     }
@@ -112,6 +145,16 @@ export interface PaymentGateway {
     },
     options: { idempotencyKey: string },
   ): Promise<RefundInfo>;
+  /**
+   * Creates the client's Stripe customer, or updates it, with their delivery address (so
+   * Stripe Tax uses it). Returns the customer's ID.
+   */
+  saveCustomer(
+    request: { customerId: string | null; email: string; address: CustomerAddress },
+    options: { idempotencyKey: string },
+  ): Promise<{ id: string }>;
+  /** Deletes a customer (account deletion). A customer already gone isn't an error. */
+  deleteCustomer(customerId: string): Promise<void>;
   /** Checks the signature and returns the event; throws WebhookSignatureError if invalid. */
   parseWebhook(rawBody: Buffer, signature: string | undefined): PaymentEvent;
 }
@@ -166,6 +209,7 @@ export function toPaymentEvent(event: Stripe.Event): PaymentEvent {
           paid: session.payment_status === 'paid',
           paymentIntentId: idOf(session.payment_intent),
           amountCents: session.amount_total,
+          taxCents: session.total_details?.amount_tax ?? 0,
           currency: session.currency,
         },
       };
@@ -194,6 +238,42 @@ export function createWebhookParser(webhookSecret: string) {
       throw new WebhookSignatureError('Invalid Stripe signature', { cause: err });
     }
     return toPaymentEvent(event);
+  };
+}
+
+/**
+ * A Checkout line's price, with Stripe Tax's settings when tax is on: tax added on top
+ * ('exclusive'), the shipping code on shipping lines, and the item code (if any) on others.
+ */
+function priceData(
+  currency: string,
+  unitAmount: number,
+  name: string,
+  { tax, shipping }: { tax: CheckoutTax | null | undefined; shipping: boolean | undefined },
+): Stripe.Checkout.SessionCreateParams.LineItem.PriceData {
+  const taxCode = shipping ? SHIPPING_TAX_CODE : (tax?.productTaxCode ?? null);
+  return {
+    currency,
+    unit_amount: unitAmount,
+    product_data: { name, ...(tax && taxCode ? { tax_code: taxCode } : {}) },
+    ...(tax ? { tax_behavior: 'exclusive' as const } : {}),
+  };
+}
+
+/**
+ * Who pays, and Stripe Tax's switch. With a customer (it holds the delivery address, which
+ * Stripe Tax uses first), Checkout may still ask for a billing address and saves it there.
+ */
+function payerParams(request: {
+  customerEmail: string;
+  tax?: CheckoutTax | null;
+  customerId?: string | null;
+}): Partial<Stripe.Checkout.SessionCreateParams> {
+  return {
+    ...(request.customerId
+      ? { customer: request.customerId, customer_update: { address: 'auto' as const } }
+      : { customer_email: request.customerEmail }),
+    ...(request.tax ? { automatic_tax: { enabled: true } } : {}),
   };
 }
 
@@ -244,13 +324,12 @@ export function createStripeGateway({
               request.lines ?? [{ name: request.description, amountCents: request.amountCents }]
             ).map((line) => ({
               quantity: 1,
-              price_data: {
-                currency: request.currency,
-                unit_amount: line.amountCents,
-                product_data: { name: line.name },
-              },
+              price_data: priceData(request.currency, line.amountCents, line.name, {
+                tax: request.tax,
+                shipping: 'shipping' in line ? line.shipping : false,
+              }),
             })),
-            customer_email: request.customerEmail,
+            ...payerParams(request),
             client_reference_id: String(request.commissionId),
             metadata,
             payment_intent_data: { metadata },
@@ -274,13 +353,12 @@ export function createStripeGateway({
             allowed_payment_method_types: ['card'], // cards settle at once (see above)
             line_items: request.lines.map((line) => ({
               quantity: line.quantity,
-              price_data: {
-                currency: request.currency,
-                unit_amount: line.unitAmountCents,
-                product_data: { name: line.name },
-              },
+              price_data: priceData(request.currency, line.unitAmountCents, line.name, {
+                tax: request.tax,
+                shipping: line.shipping,
+              }),
             })),
-            customer_email: request.customerEmail,
+            ...payerParams(request),
             client_reference_id: `order-${request.orderId}`,
             metadata,
             payment_intent_data: { metadata },
@@ -309,6 +387,7 @@ export function createStripeGateway({
         status,
         paid: session.payment_status === 'paid',
         paymentIntentId: idOf(session.payment_intent),
+        taxCents: session.total_details?.amount_tax ?? 0,
       };
     },
 
@@ -334,6 +413,39 @@ export function createStripeGateway({
         ),
       );
       return toRefundInfo(refund);
+    },
+
+    async saveCustomer({ customerId, email, address }, { idempotencyKey }) {
+      const shipping = {
+        name: address.name,
+        address: {
+          line1: address.line1,
+          ...(address.line2 ? { line2: address.line2 } : {}),
+          city: address.city,
+          state: address.state,
+          postal_code: address.postalCode,
+          country: 'US',
+        },
+      };
+      const customer = await callStripe('customer', () =>
+        customerId
+          ? stripe.customers.update(customerId, { email, shipping }, { idempotencyKey })
+          : stripe.customers.create({ email, shipping }, { idempotencyKey }),
+      );
+      return { id: customer.id };
+    },
+
+    async deleteCustomer(customerId) {
+      try {
+        await stripe.customers.del(customerId);
+      } catch (err) {
+        // Already deleted (or never in this mode): nothing left to remove.
+        if ((err as { code?: string }).code === 'resource_missing') return;
+        const message = err instanceof Error ? err.message : String(err);
+        throw new PaymentGatewayError(`Stripe customer deletion failed: ${message}`, {
+          cause: err,
+        });
+      }
     },
 
     parseWebhook: createWebhookParser(webhookSecret),
