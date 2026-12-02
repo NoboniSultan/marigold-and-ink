@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router';
 import { motion } from 'motion/react';
 import { Header } from './Header.tsx';
 import { Footer } from './Footer.tsx';
+import { TestModeBanner } from './TestModeBanner.tsx';
 import { CartProvider } from '../features/cart/CartContext.tsx';
 import styles from './Layout.module.css';
 
@@ -28,6 +29,7 @@ export function Layout() {
         <a href="#main" className={styles.skipLink}>
           Skip to content
         </a>
+        <TestModeBanner />
         <Header />
         <motion.main
           id="main"

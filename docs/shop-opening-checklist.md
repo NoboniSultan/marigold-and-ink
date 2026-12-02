@@ -33,7 +33,8 @@ Still optional: a line telling customers how many trees their order planted (in 
 ## 4. Shipping and giving
 
 - [x] Rotate `SHIPPO_WEBHOOK_TOKEN` (done by the owner, 2026-11-30).
-- [ ] Confirm `PACKAGING_FEE_CENTS` and `DONATION_PERCENT` in Render. Both are your values; the current ones are placeholders.
+- [x] `DONATION_PERCENT`: 25 (confirmed by the owner, 2026-12-02; already set in `render.yaml`).
+- [ ] Confirm `PACKAGING_FEE_CENTS` in Render. It's your value; the current one is a placeholder.
 
 ## 5. Turn it on
 

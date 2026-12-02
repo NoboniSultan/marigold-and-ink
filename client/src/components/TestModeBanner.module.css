@@ -1,0 +1,19 @@
+/* Marigold with Ink text, like the primary buttons (Marigold is never text on white). */
+.banner {
+  background: var(--color-marigold);
+  color: var(--color-ink);
+}
+
+.text {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* The card number stays on one line, so it can be read off and typed. */
+.card {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

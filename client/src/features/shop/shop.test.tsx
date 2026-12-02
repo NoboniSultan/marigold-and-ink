@@ -56,13 +56,14 @@ const STICKERS_PAGE: Product = {
 function api({
   user = null as typeof USER | typeof ADMIN | null,
   open = true,
+  testPayments = false,
   extra = (_call: Call): MockResponse | undefined => undefined,
 } = {}) {
   return mockApi((call) => {
     const answer = extra(call);
     if (answer) return answer;
     if (call.path === '/auth/session') return user ? { body: { data: user } } : SIGNED_OUT;
-    if (call.path === '/shop') return { body: { data: { open } } };
+    if (call.path === '/shop') return { body: { data: { open, testPayments } } };
     if (call.path === '/shop/products') {
       if (!open && user?.role !== 'admin') {
         return { status: 404, body: { error: { code: 'SHOP_CLOSED', message: 'Closed' } } };
@@ -385,5 +386,22 @@ describe('the admin shop pages', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Shop products' })).toBeInTheDocument();
     confirm.mockRestore();
+  });
+});
+
+describe('the test-mode banner (milestone 14e)', () => {
+  it('tells visitors nothing is charged and which card to use, while payments are test-only', async () => {
+    api({ testPayments: true });
+    renderRoute('/');
+    const banner = await screen.findByRole('complementary', { name: 'Test mode' });
+    expect(banner).toHaveTextContent('no real card is charged');
+    expect(banner).toHaveTextContent('4242 4242 4242 4242');
+  });
+
+  it('is not shown once payments are live', async () => {
+    api();
+    renderRoute('/shop');
+    await screen.findByRole('list', { name: 'Products' });
+    expect(screen.queryByRole('complementary', { name: 'Test mode' })).not.toBeInTheDocument();
   });
 });

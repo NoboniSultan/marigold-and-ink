@@ -96,23 +96,27 @@ services:
         sync: false
       - key: PAYMENT_CURRENCY
         value: usd
-      # Business settings, not secrets. ⚠️ PLACEHOLDERS until the owner sets real values.
+      # Business settings, not secrets. The deposit (50%) was confirmed by the owner on
+      # 2026-12-02. ⚠️ The revision limit is a PLACEHOLDER until the owner sets it.
       - key: DEPOSIT_PERCENT
         value: '50'
       - key: COMMISSION_REVISION_LIMIT
         value: '2'
       # Giving (docs/setup-digital-humani.md): trees through Digital Humani when a commission
-      # is fully paid. Off until the API key is set. 'production' is refused while Stripe is
-      # test-only (it would plant real trees with no real income behind them).
+      # is fully paid. Off until the API key is set. It must match PAYMENTS_MODE: 'sandbox'
+      # in test mode, 'production' in live mode (ADR 0027).
       - key: DIGITALHUMANI_API_KEY
         sync: false
       - key: DIGITALHUMANI_ENTERPRISE_ID
         sync: false
       - key: DIGITALHUMANI_PROJECT_ID
         sync: false
+      # Set in the Dashboard (sandbox, then production when going live). Not a fixed value
+      # here: a Blueprint sync would put a fixed value back over the Dashboard's.
       - key: DIGITALHUMANI_ENVIRONMENT
-        value: sandbox
-      # The owner's promise: 25% of every commission's full price goes to trees.
+        sync: false
+      # The owner's promise (confirmed 2026-12-02): 25% of every commission's full price and
+      # every shop order's items goes to trees.
       - key: DONATION_PERCENT
         value: '25'
       # Files (milestone 10): reference photos, previews, and final files in a private
