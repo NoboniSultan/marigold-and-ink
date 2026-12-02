@@ -201,7 +201,8 @@
       "category": "explorations",
       "medium": null,
       "published": true,
-      "credit": "after John Wilson"
+      "credit": "after John Wilson",
+      "sketchbook": false
     },
     {
       "image": "masked-woman-sketch",
@@ -227,7 +228,8 @@
       "title": "Rekha",
       "category": "portraits",
       "medium": null,
-      "published": true
+      "published": true,
+      "sketchbook": false
     },
     {
       "image": "old-work-3-frida",
@@ -288,6 +290,14 @@
       "published": true
     },
     {
+      "image": "portrait-sewn",
+      "slug": "once-upon-a-time",
+      "title": "Once Upon a Time",
+      "category": "portraits",
+      "medium": null,
+      "published": true
+    },
+    {
       "image": "portrait-example-2",
       "slug": "betrayal",
       "title": "Betrayal",
@@ -304,20 +314,13 @@
       "published": true
     },
     {
-      "image": "portrait-sewn",
-      "slug": "once-upon-a-time",
-      "title": "Once Upon a Time",
-      "category": "portraits",
-      "medium": null,
-      "published": true
-    },
-    {
       "image": "sketch1",
       "slug": "paaner-adda",
       "title": "Paaner Adda",
       "category": "portraits",
       "medium": null,
-      "published": true
+      "published": true,
+      "sketchbook": false
     },
     {
       "image": "unfinished-work",
@@ -333,7 +336,7 @@
       "title": "Hand-Painted Sunglasses",
       "category": "explorations",
       "medium": null,
-      "published": true
+      "published": false
     }
   ]
 }
