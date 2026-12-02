@@ -358,6 +358,8 @@ Every money movement is one row: `deposit`, `final`, or `refund`. Amounts are al
 | --- | --- | --- |
 | `payments_type_check`, `payments_status_check` | CHECK | Known values only. `expired` covers Checkout sessions that time out unpaid. |
 | `payments_amount_check` | CHECK | `amount_cents > 0`. A zero or negative payment is always a bug. |
+| `payments_tax_cents_check`, `orders_tax_cents_check`, `order_refunds_tax_cents_check` | CHECK | Sales tax (`tax_cents`, milestone 14d, [ADR 0028](decisions/0028-sales-tax-with-stripe-tax.md)) is never negative. Every amount stays before tax; a payment's `tax_cents` is what Stripe added, a refund's what it gave back. |
+| `stripe_customers` | Table | A client's Stripe customer record holding their delivery address for Stripe Tax: `stripe_customers_user_mode_key` (one per account and mode), `stripe_customers_stripe_customer_id_key`, `stripe_customers_id_format_check` (`cus_…`). `ON DELETE CASCADE` from users (not money); rows are deleted with the account anyway. |
 | `payments.livemode`, `orders.livemode`, `donations.livemode` | `boolean`, default false | Real money or test ([ADR 0027](decisions/0027-going-live.md)). Rows from before milestone 14c are all test. New payments and orders take the current mode; a refund copies its payment's, and a donation its payment's or order's. Reports and totals count only the current mode's rows. |
 | `payments_currency_check` | CHECK | A three-letter lowercase ISO code, as Stripe reports it. |
 | `payments_refund_link_check` | CHECK | A refund must reference the payment it refunds, and only refunds may. |

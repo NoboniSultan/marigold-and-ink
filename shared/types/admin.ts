@@ -125,8 +125,14 @@ export interface MonthlyReportRow {
   /** Shop orders paid that month, and shop refunds made that month (milestone 12b). */
   shopSalesCents: number;
   shopRefundsCents: number;
-  /** Commission and shop sales, less both kinds of refunds. */
+  /** Commission and shop sales, less both kinds of refunds (sales tax left out). */
   netSalesCents: number;
+  /**
+   * Sales tax collected that month and given back with refunds, commissions and shop
+   * together (milestone 14d). It's owed to the state, never income.
+   */
+  taxCollectedCents: number;
+  taxRefundedCents: number;
   treesOrdered: number;
   treesOrderedCents: number;
   donationsPaidCents: number;

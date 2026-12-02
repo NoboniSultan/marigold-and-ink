@@ -89,6 +89,7 @@ const ORDER: Order = {
   ],
   subtotalCents: 1000,
   shippingCents: 0,
+  taxCents: 0,
   totalCents: 1000,
   pickup: true,
   shipment: null,
@@ -241,5 +242,34 @@ describe('photos on the order page', () => {
     expect(await screen.findByRole('img', { name: 'idea.jpg' })).toBeInTheDocument();
     expect(screen.queryByLabelText(/Add photos for/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+});
+
+describe('sales tax (milestone 14d)', () => {
+  it('says tax is added on the payment page while Stripe Tax is on', async () => {
+    window.localStorage.setItem(CART_KEY, JSON.stringify([{ variantId: 21, quantity: 1 }]));
+    api((call) =>
+      call.path === '/shop' ? { body: { data: { open: true, salesTax: true } } } : undefined,
+    );
+    renderRoute('/cart');
+
+    expect(
+      await screen.findByText(/Sales tax, where it applies, is added on the payment page\./),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the tax on the order, in the total', async () => {
+    api((call) =>
+      call.path === '/orders/42'
+        ? { body: { data: { ...ORDER, taxCents: 80, totalCents: 1080 } } }
+        : call.path === '/orders/42/photos'
+          ? { body: photos() }
+          : undefined,
+    );
+    renderRoute('/orders/42');
+
+    const row = (await screen.findByText('Sales tax')).closest('tr')!;
+    expect(row).toHaveTextContent('$0.80');
+    expect(screen.getByText('Total').closest('tr')).toHaveTextContent('$10.80');
   });
 });

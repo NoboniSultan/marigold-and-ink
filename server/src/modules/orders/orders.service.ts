@@ -46,7 +46,12 @@ import { assertCanAccessOwnedResource } from '../../lib/authorization.js';
 import { logger } from '../../lib/logger.js';
 import { isLive } from '../../lib/paymentMode.ts';
 import { toLimitOffset, toPageMeta } from '../../lib/pagination.js';
-import { requireGateway } from '../payments/payments.service.ts';
+import {
+  customerForDelivery,
+  requireGateway,
+  type SalesTax,
+} from '../payments/payments.service.ts';
+import { splitRefundCents, taxShareCents } from '../../lib/money.js';
 import { refundableCents as afterTrees } from '../giving/giving.calculator.ts';
 import * as givingService from '../giving/giving.service.ts';
 import type { GivingSetup } from '../giving/giving.service.ts';
@@ -111,7 +116,13 @@ function assertShopVisible(user: SessionUser | undefined, shopOpen: boolean) {
 // --- What the API returns ---
 
 /** Everything the order cost: its items plus postage and packaging. */
+/**
+ * Everything the order cost before sales tax: items plus postage and packaging. Refunds,
+ * trees, and reports work on this; the tax Stripe added is `order.taxCents` (ADR 0028).
+ */
 const totalOf = (order: OrderRecord) => order.subtotalCents + order.shippingCents;
+/** What the customer paid: the total plus sales tax. */
+const paidTotalOf = (order: OrderRecord) => totalOf(order) + order.taxCents;
 
 const orderState = (order: OrderRecord): OwnerState => ({
   status: order.status,
@@ -141,13 +152,15 @@ function toOrder(
     })),
     subtotalCents: order.subtotalCents,
     shippingCents: order.shippingCents,
-    totalCents: totalOf(order),
+    taxCents: order.taxCents,
+    totalCents: paidTotalOf(order),
     pickup: order.pickup,
     shipment,
     currency: order.currency,
+    // What the customer got back, tax included.
     refundedCents: refunds
       .filter((r) => r.status === 'succeeded')
-      .reduce((sum, r) => sum + r.amountCents, 0),
+      .reduce((sum, r) => sum + r.amountCents + r.taxCents, 0),
     checkoutUrl: pending ? order.checkoutUrl : null,
     checkoutExpiresAt: pending ? (order.checkoutExpiresAt?.toISOString() ?? null) : null,
     paidAt: order.paidAt?.toISOString() ?? null,
@@ -383,7 +396,7 @@ async function closeEarlierCheckouts(user: SessionUser, gateway: PaymentGateway,
     if (sessionId) {
       const status = await viaGateway(() => gateway.getCheckoutStatus(sessionId));
       if (status.status === 'complete' && status.paid && status.paymentIntentId) {
-        await recordPaid(order, status.paymentIntentId, tx);
+        await recordPaid(order, status.paymentIntentId, status.taxCents ?? 0, tx);
         continue;
       }
       if (status.status === 'open') {
@@ -411,10 +424,13 @@ export async function startCheckout(
     gateway: gatewayOrNull,
     shopOpen,
     shipping,
+    salesTax = null,
   }: {
     gateway: PaymentGateway | null;
     shopOpen: boolean;
     shipping?: ShippingSetup | null;
+    /** Stripe Tax at checkout (milestone 14d), or null when it's off. */
+    salesTax?: SalesTax | null;
   },
 ): Promise<CheckoutStarted> {
   assertShopVisible(user, shopOpen);
@@ -490,6 +506,13 @@ export async function startCheckout(
     await ordersRepository.insertItems(order.id, items, tx);
     if (delivery) await shippingService.recordOrderShipment(order.id, delivery, { client: tx });
 
+    // Sales tax (milestone 14d): Stripe Tax adds it, from where a shipped order goes.
+    const tax = salesTax ? { productTaxCode: salesTax.shopTaxCode } : null;
+    const customerId =
+      tax && delivery
+        ? await customerForDelivery(user, delivery.quote.address, gateway, `order-${order.id}`, tx)
+        : null;
+
     const session = await viaGateway(() =>
       gateway.createOrderCheckout(
         {
@@ -507,11 +530,14 @@ export async function startCheckout(
                     name: `Shipping & packaging (${delivery.rate.carrier} ${delivery.rate.serviceName})`,
                     unitAmountCents: chargedShipping,
                     quantity: 1,
+                    shipping: true,
                   },
                 ]
               : []),
           ],
           customerEmail: user.email,
+          tax,
+          customerId,
           successUrl: `${config.publicUrl}/orders/${order.id}?payment=success`,
           cancelUrl: `${config.publicUrl}/cart?checkout=cancelled`,
           expiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000),
@@ -534,11 +560,17 @@ export async function startCheckout(
  * Records the payment, moves the order to paid, and queues the confirmation email and the
  * owner's new-order alert (milestone 14b).
  */
-async function recordPaid(order: OrderRecord, paymentIntentId: string, tx: PoolClient) {
-  await ordersRepository.markPaid(order.id, paymentIntentId, tx);
+async function recordPaid(
+  order: OrderRecord,
+  paymentIntentId: string,
+  taxCents: number,
+  tx: PoolClient,
+) {
+  await ordersRepository.markPaid(order.id, paymentIntentId, taxCents, tx);
   await moveOrder(order, 'paid', ORDER_SYSTEM, 'Paid', tx);
-  await queueConfirmation(order, tx);
-  await queueOwnerAlert(order, tx);
+  const paid = { ...order, taxCents };
+  await queueConfirmation(paid, tx);
+  await queueOwnerAlert(paid, tx);
 }
 
 /** "New order #N" to each admin account, with the items and any requests. */
@@ -556,7 +588,7 @@ async function queueOwnerAlert(order: OrderRecord, tx: PoolClient) {
         lineCents: lineCents(item.unitPriceCents, item.quantity),
       })),
       pickup: order.pickup,
-      totalCents: totalOf(order),
+      totalCents: paidTotalOf(order),
       adminUrl: `${config.publicUrl ?? ''}/admin/orders/${order.id}`,
     });
     await notificationsService.queueEmail('order.to_owner', message, {
@@ -580,8 +612,9 @@ async function queueConfirmation(order: OrderRecord, tx: PoolClient) {
       lineCents: lineCents(item.unitPriceCents, item.quantity),
     })),
     shippingCents: order.shippingCents,
+    taxCents: order.taxCents,
     pickup: order.pickup,
-    totalCents: totalOf(order),
+    totalCents: paidTotalOf(order),
     pageUrl: orderPageUrl(order.id),
   });
   await notificationsService.queueEmail('order.confirmation', message, {
@@ -615,11 +648,13 @@ async function refundLatePayment(
   order: OrderRecord,
   sessionId: string,
   paymentIntentId: string,
+  /** What Stripe charged, tax included. */
   amountCents: number,
+  taxCents: number,
   gateway: PaymentGateway,
   tx: PoolClient,
 ) {
-  await ordersRepository.markPaid(order.id, paymentIntentId, tx);
+  await ordersRepository.markPaid(order.id, paymentIntentId, taxCents, tx);
   const refund = await gateway.createRefund(
     { paymentIntentId, amountCents, refundPaymentId: null, orderId: order.id },
     { idempotencyKey: `order-auto-refund-${sessionId}` },
@@ -627,7 +662,8 @@ async function refundLatePayment(
   await ordersRepository.insertRefund(
     {
       orderId: order.id,
-      amountCents,
+      amountCents: amountCents - taxCents,
+      taxCents,
       status: refund.status,
       stripeRefundId: refund.id,
       reason: `Paid after the order had ${order.status === 'expired' ? 'expired' : 'been canceled'}; refunded automatically`,
@@ -666,13 +702,14 @@ export async function handleOrderEvent(
       return true;
     }
     if (order.status === 'pending_payment') {
-      await recordPaid(order, session.paymentIntentId, tx);
+      await recordPaid(order, session.paymentIntentId, session.taxCents, tx);
     } else if (!order.stripePaymentIntentId) {
       await refundLatePayment(
         order,
         session.id,
         session.paymentIntentId,
-        session.amountCents ?? totalOf(order),
+        session.amountCents ?? totalOf(order) + session.taxCents,
+        session.taxCents,
         gateway,
         tx,
       );
@@ -688,10 +725,22 @@ export async function handleOrderEvent(
     const order = (await ordersRepository.findById(found.id, tx, { forUpdate: true }))!;
     let row = await ordersRepository.findRefundByStripeId(refund.id, tx);
     if (!row) {
+      // Stripe's amount includes the tax it gives back (milestone 14d): split it.
+      const earlier = (await ordersRepository.refundsFor([order.id], tx)).filter(
+        (r) => r.status !== 'failed',
+      );
+      const split = splitRefundCents({
+        grossCents: refund.amountCents,
+        baseCents: totalOf(order),
+        taxCents: order.taxCents,
+        refundedBaseCents: earlier.reduce((sum, r) => sum + r.amountCents, 0),
+        refundedTaxCents: earlier.reduce((sum, r) => sum + r.taxCents, 0),
+      });
       row = await ordersRepository.insertRefund(
         {
           orderId: order.id,
-          amountCents: refund.amountCents,
+          amountCents: split.baseCents,
+          taxCents: split.taxCents,
           status: refund.status,
           stripeRefundId: refund.id,
           reason: 'Refunded in the Stripe Dashboard',
@@ -787,10 +836,19 @@ export async function refundOrder(
         details: { status: order.status },
       });
     }
+    // Its share of the sales tax goes back too (ADR 0028); nothing was refunded before.
+    const taxCents = taxShareCents({
+      refundCents: dueCents,
+      baseCents: totalOf(order),
+      taxCents: order.taxCents,
+      refundedBaseCents: 0,
+      refundedTaxCents: 0,
+    });
     const row = await ordersRepository.insertRefund(
       {
         orderId,
         amountCents: dueCents,
+        taxCents,
         status: 'pending',
         stripeRefundId: null,
         reason,
@@ -803,7 +861,7 @@ export async function refundOrder(
       gateway.createRefund(
         {
           paymentIntentId: order.stripePaymentIntentId!,
-          amountCents: dueCents,
+          amountCents: dueCents + taxCents,
           refundPaymentId: null,
           orderId,
         },
@@ -894,7 +952,16 @@ export async function getAdminOrder(orderId: number): Promise<AdminOrder> {
       createdAt: r.createdAt.toISOString(),
     })),
     refundable: refundable(order, refunds, dueCents),
-    refundableCents: dueCents,
+    // What the customer would get back: the refund plus its share of the sales tax.
+    refundableCents:
+      dueCents +
+      taxShareCents({
+        refundCents: dueCents,
+        baseCents: totalOf(order),
+        taxCents: order.taxCents,
+        refundedBaseCents: 0,
+        refundedTaxCents: 0,
+      }),
     trees,
     ...adminShippingFacts(order, loaded!),
   };
@@ -1011,7 +1078,7 @@ export async function releaseExpiredOrders({
           const order = (await ordersRepository.findById(candidate.id, tx, { forUpdate: true }))!;
           if (order.status !== 'pending_payment') return; // the webhook got there first
           if (status.status === 'complete' && status.paid && status.paymentIntentId) {
-            await recordPaid(order, status.paymentIntentId, tx);
+            await recordPaid(order, status.paymentIntentId, status.taxCents ?? 0, tx);
             result.paid += 1;
           } else {
             await endUnpaid(order, 'expired', ORDER_SYSTEM, 'The payment page expired', tx);

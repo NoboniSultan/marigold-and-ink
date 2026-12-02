@@ -101,8 +101,9 @@ npm run lint && npm run typecheck && npm run build
 - To change the lifecycle, edit `TRANSITIONS` in `commissions.stateMachine.ts` **and** the independent `EXPECTED` table in its test, then update `docs/state-machine.md`.
 - Commission prices come only from the owner's quote (`POST /commissions/:id/quote`, admin only; ADR 0027). Shop prices come only from product variants. Never trust amounts from a client's request. The seeded `pricing_rules` only list the request form's options; they set no price. Use `lib/money.js` for all arithmetic (`percentOfCents`, `splitDeposit`, `sumCents`).
 - `DEPOSIT_PERCENT` and `COMMISSION_REVISION_LIMIT` are owner-set business values with no code defaults. The current values (50, 2) are **placeholders** until the owner confirms them (`docs/going-live.md`).
+- Sales tax (ADR 0028): every stored amount is before tax; Stripe's tax goes in `tax_cents` beside it. Refunds send Stripe the amount plus `taxShareCents(...)`; a refund Stripe reports is split with `splitRefundCents(...)` (both in `lib/money.js`). Never add tax into `amount_cents`, totals for refunds, the tree amount, or sales figures.
 - Payments, orders, and donations carry `livemode`. New ones take `isLive()` (`lib/paymentMode.ts`). Reports, the public tree count, the donations list, and tree requests count only the current mode's rows. Webhook events from the other mode are ignored.
-- The state machine, pricing engine, and money helpers have 100% coverage thresholds; `npm run test:coverage` fails below them.
+- The state machine, pricing engine, and money helpers (including the tax split) have 100% coverage thresholds; `npm run test:coverage` fails below them.
 
 ## Gallery, content, and media rules (ADR 0007)
 

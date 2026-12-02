@@ -17,6 +17,8 @@ export interface OrderRecord {
   subtotalCents: number;
   /** Postage and packaging charged at checkout (0 for a pickup). */
   shippingCents: number;
+  /** Sales tax Stripe added on top, recorded when paid (milestone 14d, ADR 0028). */
+  taxCents: number;
   pickup: boolean;
   currency: string;
   stripeCheckoutSessionId: string | null;
@@ -52,7 +54,9 @@ export interface OrderEventRecord {
 export interface OrderRefundRecord {
   id: number;
   orderId: number;
+  /** Before tax; the tax it gave back is `taxCents` (milestone 14d). */
   amountCents: number;
+  taxCents: number;
   status: 'pending' | 'succeeded' | 'failed';
   stripeRefundId: string | null;
   reason: string;
@@ -62,10 +66,10 @@ export interface OrderRefundRecord {
   createdAt: Date;
 }
 
-const ORDER_COLUMNS = `id, client_id, status, subtotal_cents, shipping_cents, pickup, currency,
+const ORDER_COLUMNS = `id, client_id, status, subtotal_cents, shipping_cents, tax_cents, pickup, currency,
   stripe_checkout_session_id,
   checkout_url, checkout_expires_at, stripe_payment_intent_id, paid_at, created_at`;
-const REFUND_COLUMNS = `id, order_id, amount_cents, status, stripe_refund_id, reason, restock,
+const REFUND_COLUMNS = `id, order_id, amount_cents, tax_cents, status, stripe_refund_id, reason, restock,
   restocked_at, requested_by_user_id, created_at`;
 
 function toOrder(row: Row): OrderRecord {
@@ -75,6 +79,7 @@ function toOrder(row: Row): OrderRecord {
     status: row.status as OrderStatus,
     subtotalCents: Number(row.subtotal_cents),
     shippingCents: Number(row.shipping_cents),
+    taxCents: Number(row.tax_cents),
     pickup: row.pickup as boolean,
     currency: row.currency as string,
     stripeCheckoutSessionId: row.stripe_checkout_session_id as string | null,
@@ -91,6 +96,7 @@ function toRefund(row: Row): OrderRefundRecord {
     id: Number(row.id),
     orderId: Number(row.order_id),
     amountCents: Number(row.amount_cents),
+    taxCents: Number(row.tax_cents),
     status: row.status as OrderRefundRecord['status'],
     stripeRefundId: row.stripe_refund_id as string | null,
     reason: row.reason as string,
@@ -239,10 +245,16 @@ export async function setCheckout(
   );
 }
 
-export async function markPaid(id: number, paymentIntentId: string, client: Db = pool) {
+/** Paid: the payment intent, and the sales tax Stripe added on top (0 without tax). */
+export async function markPaid(
+  id: number,
+  paymentIntentId: string,
+  taxCents: number,
+  client: Db = pool,
+) {
   await client.query(
-    'UPDATE orders SET paid_at = now(), stripe_payment_intent_id = $2 WHERE id = $1',
-    [id, paymentIntentId],
+    'UPDATE orders SET paid_at = now(), stripe_payment_intent_id = $2, tax_cents = $3 WHERE id = $1',
+    [id, paymentIntentId, taxCents],
   );
 }
 
@@ -360,8 +372,8 @@ export async function insertRefund(
 ): Promise<OrderRefundRecord> {
   const { rows } = await client.query(
     `INSERT INTO order_refunds (order_id, amount_cents, status, stripe_refund_id, reason, restock,
-                                requested_by_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+                                requested_by_user_id, tax_cents)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING ${REFUND_COLUMNS}`,
     [
       refund.orderId,
@@ -371,6 +383,7 @@ export async function insertRefund(
       refund.reason,
       refund.restock,
       refund.requestedByUserId,
+      refund.taxCents,
     ],
   );
   return toRefund(rows[0]);
@@ -427,7 +440,16 @@ export async function monthlyShop(
   timeZone: string,
   livemode: boolean,
   client: Db = pool,
-): Promise<{ month: string; salesCents: number; shippingCents: number; refundsCents: number }[]> {
+): Promise<
+  {
+    month: string;
+    salesCents: number;
+    shippingCents: number;
+    refundsCents: number;
+    taxCents: number;
+    taxRefundedCents: number;
+  }[]
+> {
   const { rows } = await client.query(
     `WITH months AS (
        SELECT m::date AS starts, (m + interval '1 month')::date AS ends
@@ -435,11 +457,11 @@ export async function monthlyShop(
      ),
      sales AS (
        SELECT (paid_at AT TIME ZONE $2)::date AS day, subtotal_cents + shipping_cents AS cents,
-              shipping_cents AS shipping
+              shipping_cents AS shipping, tax_cents AS tax
          FROM orders WHERE paid_at IS NOT NULL AND livemode = $3
      ),
      refunds AS (
-       SELECT (r.created_at AT TIME ZONE $2)::date AS day, r.amount_cents AS cents
+       SELECT (r.created_at AT TIME ZONE $2)::date AS day, r.amount_cents AS cents, r.tax_cents AS tax
          FROM order_refunds r JOIN orders o ON o.id = r.order_id
         WHERE r.status = 'succeeded' AND o.livemode = $3
      )
@@ -449,7 +471,11 @@ export async function monthlyShop(
        coalesce((SELECT sum(shipping) FROM sales
                   WHERE day >= months.starts AND day < months.ends), 0)::int AS shipping_cents,
        coalesce((SELECT sum(cents) FROM refunds
-                  WHERE day >= months.starts AND day < months.ends), 0)::int AS refunds_cents
+                  WHERE day >= months.starts AND day < months.ends), 0)::int AS refunds_cents,
+       coalesce((SELECT sum(tax) FROM sales
+                  WHERE day >= months.starts AND day < months.ends), 0)::int AS tax_cents,
+       coalesce((SELECT sum(tax) FROM refunds
+                  WHERE day >= months.starts AND day < months.ends), 0)::int AS tax_refunded_cents
        FROM months ORDER BY months.starts`,
     [year, timeZone, livemode],
   );
@@ -458,5 +484,7 @@ export async function monthlyShop(
     salesCents: Number(row.sales_cents),
     shippingCents: Number(row.shipping_cents),
     refundsCents: Number(row.refunds_cents),
+    taxCents: Number(row.tax_cents),
+    taxRefundedCents: Number(row.tax_refunded_cents),
   }));
 }

@@ -117,6 +117,12 @@ export function OrderPage() {
                 <td className={adminStyles.number}>{usd(o.shippingCents)}</td>
               </tr>
             )}
+            {o.taxCents > 0 && (
+              <tr>
+                <td colSpan={2}>Sales tax</td>
+                <td className={adminStyles.number}>{usd(o.taxCents)}</td>
+              </tr>
+            )}
             <tr>
               <td colSpan={2}>Total</td>
               <td className={adminStyles.number}>{usd(o.totalCents)}</td>

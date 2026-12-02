@@ -4,6 +4,7 @@ import {
   createStripeGateway,
   createWebhookParser,
   PaymentGatewayError,
+  SHIPPING_TAX_CODE,
   toPaymentEvent,
   WebhookSignatureError,
 } from '../stripe/stripeGateway.ts';
@@ -31,6 +32,7 @@ describe('toPaymentEvent', () => {
         paid: true,
         paymentIntentId: 'pi_test_cs_1',
         amountCents: 4000,
+        taxCents: 0,
         currency: 'usd',
       },
     });
@@ -372,19 +374,19 @@ describe('createStripeGateway: requests sent to Stripe', () => {
   it.each([
     [
       { status: 'complete', payment_status: 'paid', payment_intent: 'pi_9' },
-      { status: 'complete', paid: true, paymentIntentId: 'pi_9' },
+      { status: 'complete', paid: true, paymentIntentId: 'pi_9', taxCents: 0 },
     ],
     [
       { status: 'expired', payment_status: 'unpaid', payment_intent: null },
-      { status: 'expired', paid: false, paymentIntentId: null },
+      { status: 'expired', paid: false, paymentIntentId: null, taxCents: 0 },
     ],
     [
       { status: 'open', payment_status: 'unpaid' },
-      { status: 'open', paid: false, paymentIntentId: null },
+      { status: 'open', paid: false, paymentIntentId: null, taxCents: 0 },
     ],
     [
       { status: null, payment_status: 'unpaid' },
-      { status: 'open', paid: false, paymentIntentId: null },
+      { status: 'open', paid: false, paymentIntentId: null, taxCents: 0 },
     ],
   ])("reads a Checkout page's status from Stripe (%o)", async (body, expected) => {
     const { fetch, requests } = recordingFetch([{ body: { id: 'cs_s', ...body } }]);
@@ -459,3 +461,158 @@ describe('createStripeGateway', () => {
 function payload() {
   return JSON.stringify({ ...checkoutExpired('cs_6'), id: 'evt_fixed' });
 }
+
+describe('createStripeGateway: sales tax (milestone 14d)', () => {
+  const expiresAt = new Date('2026-12-01T12:00:00Z');
+  const sessionBody = {
+    id: 'cs_test_tax',
+    object: 'checkout.session',
+    url: 'https://checkout.stripe.com/c/pay/cs_test_tax',
+    expires_at: expiresAt.getTime() / 1000,
+  };
+
+  it('turns on Stripe Tax, adds tax on top, and codes items and shipping', async () => {
+    const { fetch, requests } = recordingFetch([{ body: sessionBody }]);
+
+    await gatewayWith(fetch).createCheckoutSession(
+      {
+        paymentId: 8,
+        commissionId: 4,
+        type: 'final',
+        amountCents: 6000,
+        currency: 'usd',
+        description: 'Balance for commission #4',
+        lines: [
+          { name: 'Balance for commission #4', amountCents: 5000 },
+          { name: 'Shipping & packaging', amountCents: 1000, shipping: true },
+        ],
+        customerEmail: 'client@example.com',
+        tax: { productTaxCode: 'txcd_99999999' },
+        customerId: 'cus_123',
+        successUrl: 'https://marigold.test/ok',
+        cancelUrl: 'https://marigold.test/no',
+        expiresAt,
+      },
+      { idempotencyKey: 'checkout-payment-8' },
+    );
+
+    const form = Object.fromEntries(requests[0]!.form);
+    expect(form).toMatchObject({
+      'automatic_tax[enabled]': 'true',
+      customer: 'cus_123',
+      'customer_update[address]': 'auto',
+      'line_items[0][price_data][tax_behavior]': 'exclusive',
+      'line_items[0][price_data][product_data][tax_code]': 'txcd_99999999',
+      'line_items[1][price_data][tax_behavior]': 'exclusive',
+      'line_items[1][price_data][product_data][tax_code]': SHIPPING_TAX_CODE,
+    });
+    expect(form.customer_email).toBeUndefined();
+  });
+
+  it("leaves the item code to Stripe's preset when there is none, and tax off by default", async () => {
+    const { fetch, requests } = recordingFetch([{ body: sessionBody }, { body: sessionBody }]);
+    const order = {
+      orderId: 9,
+      currency: 'usd',
+      lines: [{ name: 'Card', unitAmountCents: 500, quantity: 2 }],
+      customerEmail: 'client@example.com',
+      successUrl: 'https://marigold.test/ok',
+      cancelUrl: 'https://marigold.test/no',
+      expiresAt,
+    };
+
+    await gatewayWith(fetch).createOrderCheckout(
+      { ...order, tax: { productTaxCode: null } },
+      { idempotencyKey: 'order-checkout-9' },
+    );
+    await gatewayWith(fetch).createOrderCheckout(order, { idempotencyKey: 'order-checkout-10' });
+
+    const taxed = Object.fromEntries(requests[0]!.form);
+    expect(taxed['automatic_tax[enabled]']).toBe('true');
+    expect(taxed['line_items[0][price_data][tax_behavior]']).toBe('exclusive');
+    expect(taxed['line_items[0][price_data][product_data][tax_code]']).toBeUndefined();
+    expect(taxed.customer_email).toBe('client@example.com');
+    const untaxed = Object.fromEntries(requests[1]!.form);
+    expect(untaxed['automatic_tax[enabled]']).toBeUndefined();
+    expect(untaxed['line_items[0][price_data][tax_behavior]']).toBeUndefined();
+  });
+
+  it('reads the tax Stripe added from a session it is asked about', async () => {
+    const { fetch } = recordingFetch([
+      {
+        body: {
+          ...sessionBody,
+          status: 'complete',
+          payment_status: 'paid',
+          payment_intent: 'pi_1',
+          total_details: { amount_tax: 89 },
+        },
+      },
+    ]);
+    expect(await gatewayWith(fetch).getCheckoutStatus('cs_test_tax')).toEqual({
+      status: 'complete',
+      paid: true,
+      paymentIntentId: 'pi_1',
+      taxCents: 89,
+    });
+  });
+
+  it('creates a customer with the delivery address, then updates it', async () => {
+    const customer = { id: 'cus_new', object: 'customer' };
+    const { fetch, requests } = recordingFetch([{ body: customer }, { body: customer }]);
+    const address = {
+      name: 'Ana Client',
+      line1: '1 Main St',
+      line2: null,
+      city: 'Albany',
+      state: 'NY',
+      postalCode: '12207',
+    };
+
+    const created = await gatewayWith(fetch).saveCustomer(
+      { customerId: null, email: 'client@example.com', address },
+      { idempotencyKey: 'customer-order-1' },
+    );
+    await gatewayWith(fetch).saveCustomer(
+      {
+        customerId: 'cus_new',
+        email: 'client@example.com',
+        address: { ...address, line2: 'Apt 2' },
+      },
+      { idempotencyKey: 'customer-order-2' },
+    );
+
+    expect(created).toEqual({ id: 'cus_new' });
+    expect(requests[0]!.url).toBe('https://api.stripe.com/v1/customers');
+    expect(Object.fromEntries(requests[0]!.form)).toMatchObject({
+      email: 'client@example.com',
+      'shipping[name]': 'Ana Client',
+      'shipping[address][line1]': '1 Main St',
+      'shipping[address][city]': 'Albany',
+      'shipping[address][state]': 'NY',
+      'shipping[address][postal_code]': '12207',
+      'shipping[address][country]': 'US',
+    });
+    expect(Object.fromEntries(requests[0]!.form)['shipping[address][line2]']).toBeUndefined();
+    expect(requests[1]!.url).toBe('https://api.stripe.com/v1/customers/cus_new');
+    expect(Object.fromEntries(requests[1]!.form)['shipping[address][line2]']).toBe('Apt 2');
+  });
+
+  it('deletes a customer, treating one already gone as done', async () => {
+    const missing = {
+      status: 404,
+      body: { error: { type: 'invalid_request_error', code: 'resource_missing', message: 'x' } },
+    };
+    const { fetch, requests } = recordingFetch([
+      { body: { id: 'cus_1', object: 'customer', deleted: true } },
+      missing,
+      { status: 500, body: { error: { type: 'api_error', message: 'down' } } },
+    ]);
+    const gateway = gatewayWith(fetch);
+
+    await gateway.deleteCustomer('cus_1');
+    await gateway.deleteCustomer('cus_gone');
+    await expect(gateway.deleteCustomer('cus_2')).rejects.toBeInstanceOf(PaymentGatewayError);
+    expect(requests.map((r) => r.method)).toEqual(['DELETE', 'DELETE', 'DELETE']);
+  });
+});

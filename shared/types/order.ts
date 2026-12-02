@@ -105,13 +105,16 @@ export interface Order {
   subtotalCents: number;
   /** Postage and packaging (0 for a pickup). */
   shippingCents: number;
+  /** Sales tax Stripe added at checkout (milestone 14d); 0 until paid, or without tax. */
+  taxCents: number;
+  /** What the customer paid: items, shipping, and sales tax. */
   totalCents: number;
   /** Collected locally instead of shipped. */
   pickup: boolean;
   /** Where it's going, how, and its tracking; null for a pickup. */
   shipment: Shipment | null;
   currency: string;
-  /** Total refunded so far (succeeded). */
+  /** Total refunded so far (succeeded), sales tax included. */
   refundedCents: number;
   /** While payment is pending: the Stripe page to go back to, and when it closes. */
   checkoutUrl: string | null;
@@ -147,7 +150,7 @@ export interface AdminOrder extends Order {
   refundable: boolean;
   /**
    * What a refund gives back: the total, minus any tree money (trees are ordered once the
-   * order is delivered and can't be cancelled, ADR 0022).
+   * order is delivered and can't be cancelled, ADR 0022), plus its share of the sales tax.
    */
   refundableCents: number;
   /** The trees this order funded, once delivered (null before, or while giving is off). */

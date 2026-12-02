@@ -533,6 +533,25 @@ describe('the final payment of a physical commission', () => {
     expect(payments.body.data[0]).toMatchObject({ status: 'succeeded', shippingCents });
   });
 
+  it('with sales tax on, taxes it where it goes (milestone 14d)', async () => {
+    app = createApp({
+      adapters: { email: null, google: null, payments: stripe.gateway, shipping: shipping.setup },
+      salesTax: { digitalTaxCode: 'txcd_10000000', shopTaxCode: null },
+    });
+    const s = await setup();
+    const [ground] = await readyToChoose(s);
+    await choose(s.client, s.id, ground!.rateId);
+
+    expect((await payFinal(s.client, s.id)).status).toBe(201);
+
+    // The address as the carrier standardized it goes to the client's Stripe customer.
+    expect(stripe.calls.customers).toHaveLength(1);
+    expect(stripe.calls.customers[0]!.address).toMatchObject({ name: 'Ana Client', state: 'CA' });
+    const sent = stripe.calls.checkout[0]!.request;
+    expect(sent).toMatchObject({ customerId: 'cus_test1', tax: { productTaxCode: null } });
+    expect(sent.lines?.at(-1)).toMatchObject({ shipping: true });
+  });
+
   it('reuses an open page for the same total, and replaces it when the option changes', async () => {
     const s = await setup();
     const [ground, priority] = await readyToChoose(s);

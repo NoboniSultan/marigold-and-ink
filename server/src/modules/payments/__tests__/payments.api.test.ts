@@ -724,7 +724,11 @@ describe('GET /commissions/:id/payments', () => {
     const forClient = await agent.get(`/api/v1/commissions/${commission.id}/payments`);
     const forAdmin = await admin.get(`/api/v1/commissions/${commission.id}/payments`);
 
-    expect(forClient.body.meta).toEqual({ paymentsEnabled: true, currency: 'usd' });
+    expect(forClient.body.meta).toEqual({
+      paymentsEnabled: true,
+      currency: 'usd',
+      salesTax: false,
+    });
     expect(forClient.body.data.map((p: { type: string }) => p.type)).toEqual(['deposit', 'refund']);
     expect(forClient.body.data[1]).not.toHaveProperty('reason');
     expect(forAdmin.body.data[1]).toMatchObject({ reason: 'Internal note' });

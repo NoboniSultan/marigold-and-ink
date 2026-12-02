@@ -39,6 +39,7 @@ const EXPECTED_TABLES = [
   'sessions',
   'shipments',
   'shipping_labels',
+  'stripe_customers',
   'tags',
   'tracking_events',
   'users',

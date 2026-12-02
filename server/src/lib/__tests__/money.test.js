@@ -7,6 +7,8 @@ import {
   sumCents,
   formatCents,
   centsFromDecimal,
+  taxShareCents,
+  splitRefundCents,
 } from '../money.js';
 
 describe('assertCents', () => {
@@ -122,5 +124,80 @@ describe('multiplyCents', () => {
     expect(() => multiplyCents(450, 1.5)).toThrow(/quantity/);
     expect(() => multiplyCents(450, -1)).toThrow(/quantity/);
     expect(() => multiplyCents(Number.MAX_SAFE_INTEGER, 2)).toThrow(/total/);
+  });
+});
+
+describe('sales tax on refunds (milestone 14d)', () => {
+  const paid = { baseCents: 10_000, taxCents: 888, refundedBaseCents: 0, refundedTaxCents: 0 };
+
+  it('gives back tax in proportion, rounded half up', () => {
+    expect(taxShareCents({ refundCents: 5_000, ...paid })).toBe(444);
+    expect(taxShareCents({ refundCents: 1, ...paid })).toBe(0); // 0.0888
+    expect(taxShareCents({ refundCents: 6, ...paid })).toBe(1); // 0.5328
+    expect(taxShareCents({ refundCents: 0, ...paid })).toBe(0);
+  });
+
+  it('gives back all the remaining tax with the last of the amount', () => {
+    expect(taxShareCents({ refundCents: 10_000, ...paid })).toBe(888);
+    const after = { ...paid, refundedBaseCents: 3_333, refundedTaxCents: 296 };
+    expect(taxShareCents({ refundCents: 6_667, ...after })).toBe(592);
+    // A rounding that would overshoot is capped by what's left.
+    const nearlyAll = { ...paid, refundedBaseCents: 9_000, refundedTaxCents: 888 };
+    expect(taxShareCents({ refundCents: 500, ...nearlyAll })).toBe(0);
+  });
+
+  it('takes no tax from an untaxed payment', () => {
+    const untaxed = { ...paid, taxCents: 0 };
+    expect(taxShareCents({ refundCents: 2_500, ...untaxed })).toBe(0);
+    expect(splitRefundCents({ grossCents: 2_500, ...untaxed })).toEqual({
+      baseCents: 2_500,
+      taxCents: 0,
+    });
+  });
+
+  it('refuses a refund bigger than what is left, or bad amounts', () => {
+    expect(() => taxShareCents({ refundCents: 10_001, ...paid })).toThrow(/left/);
+    expect(() => taxShareCents({ refundCents: 1.5, ...paid })).toThrow(TypeError);
+    expect(() => taxShareCents({ refundCents: 1, ...paid, refundedTaxCents: 889 })).toThrow(
+      /more was refunded/,
+    );
+    expect(() => taxShareCents({ refundCents: 1, ...paid, refundedBaseCents: 10_001 })).toThrow(
+      /more was refunded/,
+    );
+    expect(() => splitRefundCents({ grossCents: -1, ...paid })).toThrow(TypeError);
+  });
+
+  it('splits a refund Stripe reports with its tax', () => {
+    expect(splitRefundCents({ grossCents: 5_444, ...paid })).toEqual({
+      baseCents: 5_000,
+      taxCents: 444,
+    });
+    expect(splitRefundCents({ grossCents: 10_888, ...paid })).toEqual({
+      baseCents: 10_000,
+      taxCents: 888,
+    });
+    const after = { ...paid, refundedBaseCents: 5_000, refundedTaxCents: 444 };
+    expect(splitRefundCents({ grossCents: 5_444, ...after })).toEqual({
+      baseCents: 5_000,
+      taxCents: 444,
+    });
+    // Capped at the tax left.
+    const taxGone = { ...paid, refundedBaseCents: 1_000, refundedTaxCents: 888 };
+    expect(splitRefundCents({ grossCents: 2_000, ...taxGone })).toEqual({
+      baseCents: 2_000,
+      taxCents: 0,
+    });
+  });
+
+  it('keeps a refund beyond what was paid as amount (never invents tax)', () => {
+    expect(splitRefundCents({ grossCents: 11_000, ...paid })).toEqual({
+      baseCents: 10_112,
+      taxCents: 888,
+    });
+    const nothing = { baseCents: 0, taxCents: 0, refundedBaseCents: 0, refundedTaxCents: 0 };
+    expect(splitRefundCents({ grossCents: 0, ...nothing })).toEqual({
+      baseCents: 0,
+      taxCents: 0,
+    });
   });
 });

@@ -14,6 +14,11 @@ export interface PaymentRecord {
   amountCents: number;
   /** The part of a final payment that paid for shipping and packaging (0 otherwise). */
   shippingCents: number;
+  /**
+   * Sales tax (milestone 14d, ADR 0028), never part of `amountCents`: what Stripe added to a
+   * deposit or final payment, or what a refund gave back.
+   */
+  taxCents: number;
   currency: string;
   status: PaymentStatus;
   stripeCheckoutSessionId: string | null;
@@ -28,7 +33,7 @@ export interface PaymentRecord {
   updatedAt: Date;
 }
 
-const COLUMNS = `id, commission_id, type, amount_cents, shipping_cents, currency, status,
+const COLUMNS = `id, commission_id, type, amount_cents, shipping_cents, tax_cents, currency, status,
   stripe_checkout_session_id, stripe_payment_intent_id, stripe_refund_id, refunded_payment_id,
   checkout_url, checkout_expires_at, reason, requested_by_user_id, created_at, updated_at`;
 
@@ -42,6 +47,7 @@ function toPayment(row: Row): PaymentRecord {
     type: row.type as PaymentType,
     amountCents: row.amount_cents as number,
     shippingCents: row.shipping_cents as number,
+    taxCents: row.tax_cents as number,
     currency: row.currency as string,
     status: row.status as PaymentStatus,
     stripeCheckoutSessionId: row.stripe_checkout_session_id as string | null,
@@ -173,14 +179,17 @@ export async function findIncomingByIntent(
   return first(rows);
 }
 
+/** Paid: the payment intent, and the sales tax Stripe added on top (0 without tax). */
 export async function markSucceeded(
   id: number,
   paymentIntentId: string,
+  taxCents: number,
   client: Db = pool,
 ): Promise<void> {
   await client.query(
-    `UPDATE payments SET status = 'succeeded', stripe_payment_intent_id = $2 WHERE id = $1`,
-    [id, paymentIntentId],
+    `UPDATE payments SET status = 'succeeded', stripe_payment_intent_id = $2, tax_cents = $3
+      WHERE id = $1`,
+    [id, paymentIntentId, taxCents],
   );
 }
 
@@ -205,14 +214,16 @@ export async function insertRefund(
     status: PaymentStatus;
     reason: string;
     requestedByUserId: number | null;
+    /** The sales tax it gives back, beside `amountCents` (milestone 14d). */
+    taxCents?: number;
   },
   client: Db = pool,
 ): Promise<PaymentRecord> {
   const { rows } = await client.query(
     `INSERT INTO payments (commission_id, type, refunded_payment_id, amount_cents, currency,
                            stripe_payment_intent_id, stripe_refund_id, status, reason,
-                           requested_by_user_id, livemode)
-     VALUES ($1, 'refund', $2, $3, $4, $5, $6, $7, $8, $9,
+                           requested_by_user_id, tax_cents, livemode)
+     VALUES ($1, 'refund', $2, $3, $4, $5, $6, $7, $8, $9, $10,
              (SELECT livemode FROM payments WHERE id = $2))
      RETURNING ${COLUMNS}`,
     [
@@ -225,6 +236,7 @@ export async function insertRefund(
       refund.status,
       refund.reason,
       refund.requestedByUserId,
+      refund.taxCents ?? 0,
     ],
   );
   return toPayment(rows[0]);
@@ -253,17 +265,21 @@ export async function findRefundByStripeId(
   return first(rows);
 }
 
-/** Refunds of one payment that took money back or still may (pending + succeeded). */
-export async function refundedOrPendingCents(
+/**
+ * Refunds of one payment that took money back or still may (pending + succeeded), and the
+ * sales tax they gave back (milestone 14d).
+ */
+export async function refundedOrPending(
   paymentId: number,
   client: Db = pool,
-): Promise<number> {
+): Promise<{ cents: number; taxCents: number }> {
   const { rows } = await client.query(
-    `SELECT coalesce(sum(amount_cents), 0)::int AS cents FROM payments
+    `SELECT coalesce(sum(amount_cents), 0)::int AS cents, coalesce(sum(tax_cents), 0)::int AS tax
+       FROM payments
       WHERE refunded_payment_id = $1 AND status IN ('pending', 'succeeded')`,
     [paymentId],
   );
-  return rows[0].cents;
+  return { cents: rows[0].cents, taxCents: rows[0].tax };
 }
 
 /**
@@ -323,6 +339,9 @@ export interface MonthlyPayments {
   /** The part of sales that paid for shipping and packaging. */
   shippingCents: number;
   refundsCents: number;
+  /** Sales tax taken, and given back with refunds (milestone 14d). */
+  taxCents: number;
+  taxRefundedCents: number;
 }
 
 /**
@@ -342,7 +361,8 @@ export async function monthlyPayments(
          FROM generate_series(make_date($1, 1, 1), make_date($1, 12, 1), interval '1 month') AS m
      ),
      moved AS (
-       SELECT (created_at AT TIME ZONE $2)::date AS day, type, amount_cents, shipping_cents
+       SELECT (created_at AT TIME ZONE $2)::date AS day, type, amount_cents, shipping_cents,
+              tax_cents
          FROM payments WHERE status = 'succeeded' AND livemode = $3
      )
      SELECT to_char(months.starts, 'YYYY-MM') AS month,
@@ -354,7 +374,13 @@ export async function monthlyPayments(
          AS shipping_cents,
        coalesce((SELECT sum(amount_cents) FROM moved
                   WHERE type = 'refund' AND day >= months.starts AND day < months.ends), 0)::int
-         AS refunds_cents
+         AS refunds_cents,
+       coalesce((SELECT sum(tax_cents) FROM moved
+                  WHERE type <> 'refund' AND day >= months.starts AND day < months.ends), 0)::int
+         AS tax_cents,
+       coalesce((SELECT sum(tax_cents) FROM moved
+                  WHERE type = 'refund' AND day >= months.starts AND day < months.ends), 0)::int
+         AS tax_refunded_cents
        FROM months ORDER BY months.starts`,
     [year, timeZone, livemode],
   );
@@ -363,5 +389,7 @@ export async function monthlyPayments(
     salesCents: row.sales_cents,
     shippingCents: row.shipping_cents,
     refundsCents: row.refunds_cents,
+    taxCents: row.tax_cents,
+    taxRefundedCents: row.tax_refunded_cents,
   }));
 }

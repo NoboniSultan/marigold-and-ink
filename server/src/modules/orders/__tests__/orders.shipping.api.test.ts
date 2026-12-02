@@ -238,6 +238,7 @@ describe('checking out a shipped order', () => {
         name: 'Shipping & packaging (USPS Ground Advantage)',
         unitAmountCents: GROUND_TOTAL,
         quantity: 1,
+        shipping: true,
       },
     ]);
     const order = (await agent.get(`/api/v1/orders/${orderId}`)).body.data;

@@ -361,7 +361,7 @@ export async function chooseOption(
 export async function chargeForFinalPayment(
   commission: CommissionLike,
   { shipping, client }: { shipping?: ShippingSetup | null; client: PoolClient },
-): Promise<{ shippingCents: number; label: string } | null> {
+): Promise<{ shippingCents: number; label: string; address: ShippingAddress | null } | null> {
   if (!ships(commission.fulfillmentType)) return null;
   const setup = requireShipping(shipping);
   const record = await shippingRepository.findByCommission(commission.id, client);
@@ -386,6 +386,18 @@ export async function chargeForFinalPayment(
   return {
     shippingCents: shippingCents(choice.postageCents, choice.packagingFeeCents),
     label: `Shipping & packaging (${choice.carrier} ${choice.serviceName})`,
+    // Where it's going, for sales tax (milestone 14d).
+    address:
+      record.name && record.line1 && record.city && record.state && record.postalCode
+        ? {
+            name: record.name,
+            line1: record.line1,
+            line2: record.line2,
+            city: record.city,
+            state: record.state,
+            postalCode: record.postalCode,
+          }
+        : null,
   };
 }
 

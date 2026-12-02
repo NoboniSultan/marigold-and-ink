@@ -16,6 +16,8 @@ export const COPY = {
   ],
   /** The main call-to-action button (Home and header). */
   primaryCta: 'Commission a piece',
+  /** Under the pay buttons while Stripe Tax is on (milestone 14d). Drafted, owner-approved. */
+  salesTaxNote: 'Sales tax, where it applies, is added on the payment page.',
   /** One line in the footer about the share of every order that goes to charity. */
   charityLine: 'With every commission and shop order, 25% goes toward planting trees.',
   /**

@@ -30,7 +30,6 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
   - A photo before checkout (today customers add photos on the order page after paying).
   - Photos in the data download (today it has each item's request, like commission reference photos aren't included either).
   - Messages on shop orders, for questions about a custom piece (today by email).
-- **Stripe Tax** (milestone 14d, owner's decision 2026-11-30): tax added at checkout from the customer's address, recorded apart from income, refunds, and the tree amount. Going live ([docs/going-live.md](going-live.md)) comes after it.
 - **Going live, later:** an admin page for the business values (deposit, revisions, packaging fee) instead of Render settings; removing `calculateQuote` and the seeded prices if the owner never wants automatic estimates (the rules still list the request form's options).
 - **Shop, later:** search in the shop; low-stock alerts on the admin page; drag-and-drop photo ordering.
 - **Header on phones:** with Shop added, the logged-in admin's menu wraps "Log out" onto a second line at 390 px. Visitors see fewer links. Consider a menu button on small screens.
@@ -63,7 +62,7 @@ Work that is out of scope for the current build session (milestones 0 to 12d). T
 - **Admin pricing management**: endpoints to list, create, and deactivate pricing rules, so prices change without a migration.
 - **Rush fee shape**: `pricing_rules` stores a flat `amount_cents`. If the owner wants rush as a percentage, add a column and a branch in `pricing.engine.ts`.
 - **Re-quote after sending**: a sent quote can't change. If the price must change after sending, add a "revise quote" flow (supersede the sent quote, and move the commission back to inquiry or keep it quoted, as the owner decides).
-- **Sales tax on the final payment**: shipping is added since milestone 11a; decide on sales tax (Stripe Tax or a fixed rule) with the owner.
+- **Sales tax, later** (ADR 0028): if the owner's tax professional says deposits aren't taxable, charge all the tax with the balance; per-product tax codes in the admin if one shop code isn't enough.
 - **Bundle:** the shipping section adds about 4.5 KB (gzipped) to the main bundle (3.4 KB in 11a, 1.2 KB in 11b), since the commission page isn't split out. Fold into "Trim the main bundle".
 - **Refunds after the final payment** (milestone 7 decision): they move money only. If a commission refunded in full after delivery should end as `refunded`, add those transitions to the state machine.
 - **Delayed payment methods** (bank debits, etc.): Checkout is cards-only so `checkout.session.completed` means paid. Others need the `checkout.session.async_payment_succeeded` / `_failed` events.

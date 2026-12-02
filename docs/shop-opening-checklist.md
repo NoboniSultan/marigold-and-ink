@@ -27,7 +27,7 @@ Still optional: a line telling customers how many trees their order planted (in 
 ## 3. Payments and money
 
 - [ ] Stripe Dashboard → Settings → Payment methods → Link: turn off **Bank** and **Klarna** (delayed payments aren't handled; see the backlog).
-- [ ] **Sales tax:** the terms say checkout doesn't collect it. Decide how to handle it with a professional before real sales.
+- [ ] **Sales tax:** Stripe Tax is built (milestone 14d). Set it up in Stripe (New York registration) and set `STRIPE_TAX=on` ([setup guide, section 7](setup-stripe.md#7-sales-tax-stripe-tax-milestone-14d)).
 - [ ] **Real money:** follow [Going live](going-live.md) (milestone 14c built the switch; Stripe Tax is 14d). The shop opens after a real test purchase.
 
 ## 4. Shipping and giving

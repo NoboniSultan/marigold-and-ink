@@ -57,6 +57,8 @@ export interface Product extends ProductSummary {
 export interface ShopStatus {
   /** False until the owner opens the shop (SHOP_OPEN); until then only the admin sees it. */
   open: boolean;
+  /** Stripe adds sales tax at checkout (milestone 14d). */
+  salesTax: boolean;
 }
 
 // --- Admin ---

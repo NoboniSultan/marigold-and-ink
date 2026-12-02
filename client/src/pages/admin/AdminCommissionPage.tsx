@@ -415,7 +415,11 @@ function MoneySection({ details }: { details: AdminCommissionDetails }) {
         ...(cents !== undefined ? { amountCents: cents } : {}),
         reason,
       });
-      setDone(`Refund of ${money(refund.amountCents)} started. Stripe takes a few days.`);
+      setDone(
+        refund.taxCents > 0
+          ? `Refund of ${money(refund.amountCents)} plus ${money(refund.taxCents)} sales tax started. Stripe takes a few days.`
+          : `Refund of ${money(refund.amountCents)} started. Stripe takes a few days.`,
+      );
       setAmount('');
       setReason('');
       await refresh();
@@ -479,6 +483,7 @@ function MoneySection({ details }: { details: AdminCommissionDetails }) {
                   <td className={styles.number}>
                     {p.type === 'refund' ? '−' : ''}
                     {money(p.amountCents)}
+                    {p.taxCents > 0 ? ` + ${money(p.taxCents)} tax` : ''}
                   </td>
                   <td>{p.reason ?? ''}</td>
                 </tr>
@@ -521,7 +526,7 @@ function MoneySection({ details }: { details: AdminCommissionDetails }) {
             inputMode="decimal"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
-            hint="Leave empty to refund everything that can be (tree money is always kept)."
+            hint="Before tax. Leave empty to refund everything that can be (tree money is always kept). Any sales tax on it goes back too."
             error={amountError ?? fieldErrors(error).amountCents}
           />
           <FormField

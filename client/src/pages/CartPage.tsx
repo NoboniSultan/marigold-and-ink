@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, formMessage } from '../api/client.ts';
 import { ordersApi } from '../api/endpoints.ts';
-import { useCartPreview } from '../api/queries.ts';
+import { useCartPreview, useShopStatus } from '../api/queries.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { ErrorMessage, Loading } from '../components/Loading.tsx';
 import buttonStyles from '../components/Button.module.css';
@@ -44,6 +44,7 @@ export function CartPage() {
     [itemsKey],
   );
   const preview = useCartPreview(priceLines);
+  const shopStatus = useShopStatus();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -268,6 +269,7 @@ export function CartPage() {
           </div>
           <p className={styles.muted}>
             You pay on Stripe&apos;s secure page. Your items are held for 30 minutes while you pay.
+            {shopStatus.data?.salesTax ? ` ${COPY.salesTaxNote}` : ''}
           </p>
         </>
       ) : null}

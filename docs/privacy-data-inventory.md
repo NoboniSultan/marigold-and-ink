@@ -89,6 +89,7 @@ What personal data the site collects, where it goes, and how long it stays, take
 - Sent to Stripe: the client's email (`customer_email`), the amount and currency, a description such as "Deposit for commission #12", and internal IDs (payment, commission, type).
 - Stored: amount, currency, status, Stripe's session, payment intent, and refund IDs, the Checkout link and its expiry, and for refunds, the reason and which admin requested it.
 - Payment rows are financial records and can't be deleted while their commission exists (`ON DELETE RESTRICT`).
+- **Sales tax (milestone 14d, [ADR 0028](decisions/0028-sales-tax-with-stripe-tax.md)):** Stripe's page may ask for a billing address (kept by Stripe). For shipped orders and physical commissions' balances, the name and shipping address go to a Stripe customer record; `stripe_customers` keeps its ID (one per account and mode). The tax on each payment, order, and refund is stored (`tax_cents`). Account deletion removes the row and asks Stripe to delete the customer record.
 
 ## 5. Cookies and browser storage
 

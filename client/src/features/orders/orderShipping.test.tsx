@@ -258,6 +258,7 @@ const ORDER: Order = {
   ],
   subtotalCents: 800,
   shippingCents: 1135,
+  taxCents: 0,
   totalCents: 1935,
   pickup: false,
   shipment: {
