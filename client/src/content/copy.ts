@@ -16,6 +16,17 @@ export const COPY = {
   ],
   /** The main call-to-action button (Home and header). */
   primaryCta: 'Commission a piece',
+  /**
+   * The banner across the top of every page while payments are in test mode (milestone 14e),
+   * so visitors know nothing is charged and which card to use. Drafted, owner-approved
+   * (2026-12-02). It disappears by itself once payments go live.
+   */
+  testModeBanner: {
+    label: 'Demo mode.',
+    text: 'Payments are in test mode, and no real card is charged. To try checking out, use the card',
+    card: '4242 4242 4242 4242',
+    after: 'with any future date, any CVC, and any ZIP code.',
+  },
   /** Under the pay buttons while Stripe Tax is on (milestone 14d). Drafted, owner-approved. */
   salesTaxNote: 'Sales tax, where it applies, is added on the payment page.',
   /** One line in the footer about the share of every order that goes to charity. */
