@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [0.24.0] - 2026-12-02 (Milestone 14e: test-mode banner)
+
+### Added
+
+- A "Demo mode" banner above the header on every page while payments are in test mode: nothing is charged, and it gives Stripe's test card. It disappears once `PAYMENTS_MODE=live`. The shop status (`GET /api/v1/shop`) now says `testPayments`.
+
+### Changed
+
+- The owner confirmed `DEPOSIT_PERCENT=50` and `DONATION_PERCENT=25`; `COMMISSION_REVISION_LIMIT` is still a placeholder.
+- `render.yaml`: `DIGITALHUMANI_ENVIRONMENT` is set in the Dashboard (`sync: false`), so a Blueprint sync can't put `sandbox` back after going live.
+- Going live and the Digital Humani guide: how to get the Shippo live token and live webhook, and the Digital Humani production key (no approval needed). The stale "remove the check in env.js" step is gone.
+- README: quotes are written by the owner (since 14c), not computed from a price list.
+
 ## [0.23.0] - 2026-12-01 (Milestone 14d: sales tax)
 
 ### Added

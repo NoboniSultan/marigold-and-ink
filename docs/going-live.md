@@ -7,7 +7,7 @@ How to switch the site from test money to real money ([ADR 0027](decisions/0027-
 ## 1. Your accounts
 
 - [x] **Stripe:** account activated (business details, bank account, identity check).
-- [ ] **Stripe, live mode** (the Dashboard's test/live toggle; live mode has its own settings):
+- [x] **Stripe, live mode** (done by the owner, 2026-12-02) (the Dashboard's test/live toggle; live mode has its own settings):
   - Settings → Payment methods → Link: turn off **Bank** and **Klarna** (delayed payments aren't handled).
   - Settings → Public details: the business name and statement descriptor customers see on their card statement.
   - Developers → API keys: the live **secret key** (`sk_live_…`). Don't paste it anywhere but Render.
@@ -16,19 +16,19 @@ How to switch the site from test money to real money ([ADR 0027](decisions/0027-
     - events `checkout.session.completed`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`.
     - Copy its **signing secret** (`whsec_…`). It's different from the test endpoint's.
 - [ ] **Shippo:**
-  - add a payment method (real labels are charged to it);
-  - copy the live API token (`shippo_live_…`);
-  - make sure the tracking webhook (with your `SHIPPO_WEBHOOK_TOKEN`) also covers live shipments.
-- [ ] **Digital Humani:** production access approved. Copy the production API key and enterprise ID (they may differ from the sandbox ones). Real trees are invoiced to you.
-- [ ] **Sales tax:** in Stripe's **live** mode, set up Tax and add your New York registration ([setup guide, section 7](setup-stripe.md#7-sales-tax-stripe-tax-milestone-14d)). `STRIPE_TAX=on` stays set in Render.
+  - [x] add a payment method (real labels are charged to it; done, 2026-12-02);
+  - the live API token: Shippo → **Settings → Advanced → API** (or **API** in the left menu) → under **Live token**, generate one and copy it (`shippo_live_…`). Don't paste it anywhere but Render, in part 3;
+  - the tracking webhook: Shippo → **Settings → Webhooks** → **Add webhook**: event **Track Updated**, mode **Live**, the same URL as the test one (`https://noboni.art/api/v1/webhooks/shippo?token=` plus your `SHIPPO_WEBHOOK_TOKEN`).
+- [ ] **Digital Humani:** nothing to apply for; every account has a production environment. Sign in at <https://my.digitalhumani.com> (the production dashboard, not `my.sandbox…`), open **Developer**, and copy the production API key and the enterprise ID ([setup guide, Going live](setup-digital-humani.md#going-live)). Real trees are invoiced to you.
+- [ ] **Sales tax:** your New York Certificate of Authority is issued (2026-12-02). In Stripe's **live** mode, set up Tax and add your New York registration ([setup guide, section 7](setup-stripe.md#7-sales-tax-stripe-tax-milestone-14d)). `STRIPE_TAX=on` stays set in Render.
 
 ## 2. Your business values (Render → the API service → Environment)
 
 These are yours to set; the current ones were placeholders. Check each before the switch:
 
-- [ ] `DEPOSIT_PERCENT`: the share of a quote paid up front.
+- [x] `DEPOSIT_PERCENT`: the share of a quote paid up front. **50** (confirmed 2026-12-02).
 - [ ] `COMMISSION_REVISION_LIMIT`: revisions included in a commission.
-- [ ] `DONATION_PERCENT`: the share that goes to trees (the site's text says 25%).
+- [x] `DONATION_PERCENT`: the share that goes to trees. **25** (confirmed 2026-12-02).
 - [ ] `PACKAGING_FEE_CENTS`: added to every shipment's postage, in cents.
 
 Commission prices: you write each quote's price on the admin commission page, so there's no price list to set.
@@ -50,7 +50,7 @@ The server refuses to start with anything mixed (a test key in live mode, say), 
 
 ## 4. Check it
 
-- [ ] The site loads; the admin's monthly report and the Giving page's tree count start from zero (the test history is kept, marked test).
+- [ ] The site loads without the "Demo mode" banner (it shows only while payments are in test mode); the admin's monthly report and the Giving page's tree count start from zero (the test history is kept, marked test).
 - [ ] Stripe Dashboard (live) → Webhooks: the endpoint shows recent deliveries succeeding once you pay below.
 
 ## 5. A real purchase, then open the shop

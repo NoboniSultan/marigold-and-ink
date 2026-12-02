@@ -53,4 +53,10 @@ If Digital Humani can't be reached, the payment still goes through. The trees st
 
 ## Going live
 
-When Stripe goes live (real payments), switch Digital Humani too: production API key, `DIGITALHUMANI_ENVIRONMENT=production`, and remove the check that refuses it in `server/src/config/env.js`. Then real trees are ordered and invoiced to you. See [ADR 0013](decisions/0013-giving-through-digital-humani.md).
+Every account has both environments, so there's nothing to apply for. When payments go live, switch Digital Humani in the same deploy ([Going live](going-live.md), part 3):
+
+1. Sign in to the **production** dashboard, <https://my.digitalhumani.com> (not the sandbox one), and open the **Developer** page.
+2. Copy the **production API key** (it's different from the sandbox key) and check the **enterprise ID** shown there.
+3. In Render, set `DIGITALHUMANI_API_KEY` and `DIGITALHUMANI_ENTERPRISE_ID` to those, and `DIGITALHUMANI_ENVIRONMENT` to `production`. The project ID stays the same (it works in both environments).
+
+The server refuses `production` while `PAYMENTS_MODE` is `test` (and `sandbox` while it's `live`), so all of these change together. Then real trees are ordered and invoiced to you. See [ADR 0013](decisions/0013-giving-through-digital-humani.md) and [ADR 0027](decisions/0027-going-live.md).

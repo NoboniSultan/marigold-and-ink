@@ -20,7 +20,7 @@ Marigold & Ink is a full-stack platform for selling handmade art: custom portrai
 | Authentication and roles (sessions, ownership, rate limiting, CSRF) | Built |
 | CI (GitHub Actions) and deployment (API on Render, Postgres on Neon) | Built, live |
 | Commission requests and state machine (audit trail, actor permissions, revision limit) | Built |
-| Pricing engine and quotes (generate, admin adjustment, send) | Built, with **placeholder prices** |
+| Quotes: the owner writes each commission's price (the request form's options come from the seeded list) | Built (14c) |
 | Public gallery API (search, filters, admin CRUD), image pipeline, About content | Built |
 | Website: Home (typewriter, 3D sketchbook), Gallery (grid), About, login, commission form | Built, with **placeholder copy** |
 | Accounts: email sign-up verified by a 6-digit code, "Continue with Google" | Built; email sending and Google need [setup](docs/setup-google-and-email.md) |
@@ -41,6 +41,7 @@ Marigold & Ink is a full-stack platform for selling handmade art: custom portrai
 | Sales tax through Stripe Tax: added on top at checkout from the customer's address (shipped orders taxed where they go, through a Stripe customer record), kept beside every amount, refunded in proportion, and shown on its own in pages, emails, and the report | Built (14d) ([ADR 0028](docs/decisions/0028-sales-tax-with-stripe-tax.md)); `STRIPE_TAX=on` once set up ([guide](docs/setup-stripe.md)) |
 | Going live: `PAYMENTS_MODE` (test or live) with every key checked against it, other-mode webhooks ignored, payments, orders, and donations marked test or live (reports and tree totals count only the current mode), and quotes at the owner's own price | Built (14c) ([ADR 0027](docs/decisions/0027-going-live.md)); switch with [Going live](docs/going-live.md) after 14d |
 | Customizable shop items: a request for colors or a design at checkout, up to 3 photos per item on the order page (metadata removed, deleted 90 days after delivery), and a "New order" email to the owner; the shop's wording, terms, and privacy sections | Built (14b) ([ADR 0026](docs/decisions/0026-customizable-shop-items.md)) |
+| A "Demo mode" banner on every page while payments are in test mode: nothing is charged, use Stripe's test card; gone once payments are live | Built (14e) |
 | Slots and waitlist, analytics | Later (see backlog) |
 
 ## Tech stack
@@ -291,7 +292,7 @@ Every response carries an `X-Request-Id` header. Send your own (letters, digits,
 | POST | `/api/v1/admin/donations/mark-paid` | Admin | `{ donationIds, payoutDate, receiptReference }`: one invoice's donations, all or nothing; each must be owed (409 `DONATION_NOT_OWED`), and the date can't be in the future (422). |
 | GET | `/api/v1/admin/reports/monthly` | Admin | One row per month (New York time) up to now: sales, refunds, net, trees ordered, donations paid, owed at month end. `?year=`. `/monthly.csv` downloads it. |
 | GET | `/api/v1/giving` | Public | `{ trees }`: trees funded so far by fully paid commissions ([ADR 0013](docs/decisions/0013-giving-through-digital-humani.md)). |
-| GET | `/api/v1/shop` | Public | `{ open }`: whether the shop is open (`SHOP_OPEN`). |
+| GET | `/api/v1/shop` | Public | `{ open, salesTax, testPayments }`: whether the shop is open (`SHOP_OPEN`), Stripe Tax is on, and payments are in test mode (the site's "Demo mode" banner). |
 | GET | `/api/v1/shop/products` | Public once open; admin before | Published products, newest first: name, category, price range, availability, cover photo. `?category=jewelry\|cards\|stickers\|upcycled`, `?page`. 404 `SHOP_CLOSED` while closed. |
 | GET | `/api/v1/shop/products/:slug` | Public once open; admin before | A product with its options (price, available; never the stock count) and photos. The admin may preview unpublished ones. |
 | GET | `/media/shop/products/:id/:file` | Public | A product photo (WebP), cached forever. |
@@ -329,9 +330,9 @@ Images are served from `/media/artworks/...` and `/media/about/...` (paths come 
 
 **Commissions:** every status change goes through the state machine and is written together with an audit event in one transaction, with the commission row locked against concurrent changes. Who may make which change is documented in [docs/state-machine.md](docs/state-machine.md).
 
-**Pricing:** quotes are computed on the server by a pure engine (`pricing.engine.ts`) from active `pricing_rules`: base price by size and medium, plus extra subjects, a fulfillment surcharge, and an optional flat rush fee, all in integer cents. The deposit is `DEPOSIT_PERCENT` of the total, rounded half up to the cent; the balance is the exact remainder.
+**Pricing:** the owner writes each commission's price on the admin page (`POST /commissions/:id/quote`, [ADR 0027](docs/decisions/0027-going-live.md)); the seeded `pricing_rules` only list the request form's options. The deposit is `DEPOSIT_PERCENT` of the total (50%, confirmed by the owner), rounded half up to the cent; the balance is the exact remainder.
 
-> ⚠️ **Placeholder prices.** The current price list, `DEPOSIT_PERCENT=50`, and `COMMISSION_REVISION_LIMIT=2` are placeholders (see `server/src/db/seeds/pricing.placeholder.js`). The seed only inserts prices into an empty table, so real prices are never overwritten.
+> ⚠️ `COMMISSION_REVISION_LIMIT=2` is still a placeholder until the owner confirms it.
 
 **Auth model:** server-side sessions stored in Postgres. The browser holds only a signed session ID in an `httpOnly`, `SameSite=Lax` cookie (`Secure` with the `__Host-` prefix in production). Sessions last 7 days from the last request. State-changing requests from an `Origin` outside `CORS_ORIGINS` are rejected as CSRF. Passwords are hashed with bcrypt (cost 12). See [ADR 0004](docs/decisions/0004-server-sessions-in-postgres.md).
 
