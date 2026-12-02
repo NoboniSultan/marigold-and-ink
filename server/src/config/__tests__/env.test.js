@@ -170,7 +170,33 @@ describe('loadConfig: Stripe payments', () => {
       webhookSecret: 'whsec_abc123',
       currency: 'usd',
       mode: 'test',
+      tax: null,
     });
+  });
+
+  it('switches sales tax on, with optional tax codes (milestone 14d)', () => {
+    expect(loadConfig({ ...stripeEnv, STRIPE_TAX: 'on' }).stripe.tax).toEqual({
+      digitalTaxCode: null,
+      shopTaxCode: null,
+    });
+    expect(
+      loadConfig({
+        ...stripeEnv,
+        STRIPE_TAX: 'on',
+        STRIPE_TAX_CODE_DIGITAL: 'txcd_10000000',
+        STRIPE_TAX_CODE_SHOP: 'txcd_99999999',
+      }).stripe.tax,
+    ).toEqual({ digitalTaxCode: 'txcd_10000000', shopTaxCode: 'txcd_99999999' });
+  });
+
+  it('refuses sales tax without payments, and a malformed tax code', () => {
+    expect(() => loadConfig({ ...validEnv, STRIPE_TAX: 'on' })).toThrow(
+      /sales tax needs payments[\s\S]*STRIPE_SECRET_KEY/,
+    );
+    expect(() => loadConfig({ ...stripeEnv, STRIPE_TAX_CODE_SHOP: 'cards' })).toThrow(
+      /STRIPE_TAX_CODE_SHOP/,
+    );
+    expect(() => loadConfig({ ...stripeEnv, STRIPE_TAX: 'yes' })).toThrow(/STRIPE_TAX/);
   });
 
   it.each(['sk_live_abc123', 'rk_live_abc123'])('refuses %s in test mode (the default)', (key) => {

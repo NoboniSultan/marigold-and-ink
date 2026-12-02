@@ -82,6 +82,14 @@ services:
       # sk_live_, shippo_live_, and DIGITALHUMANI_ENVIRONMENT=production (ADR 0027).
       - key: PAYMENTS_MODE
         sync: false
+      # Sales tax (ADR 0028): 'on' once Stripe Tax is set up in the Dashboard (each mode).
+      # The optional codes (txcd_…) are for digital commissions and shop items.
+      - key: STRIPE_TAX
+        sync: false
+      - key: STRIPE_TAX_CODE_DIGITAL
+        sync: false
+      - key: STRIPE_TAX_CODE_SHOP
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_WEBHOOK_SECRET

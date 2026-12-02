@@ -70,6 +70,20 @@ const envSchema = z.object({
   // taken on purpose. 'live' needs production, live keys for Stripe and Shippo, and Digital
   // Humani's production environment (checked below); 'test' refuses every live key.
   PAYMENTS_MODE: z.enum(['test', 'live']).default('test'),
+  // Sales tax through Stripe Tax (milestone 14d, ADR 0028): 'on' adds tax at checkout from
+  // the customer's address, where the owner has a registration in Stripe. Stripe refuses
+  // tax requests until Stripe Tax is activated (in each mode), so it's off unless set.
+  STRIPE_TAX: z.enum(['on', 'off']).default('off'),
+  // Optional product tax codes (txcd_…) for digital commissions and for shop items, if the
+  // owner's tax professional says they differ. Without them, Stripe's preset code applies.
+  STRIPE_TAX_CODE_DIGITAL: z
+    .string()
+    .regex(/^txcd_\d{8}$/, 'must be a Stripe tax code, e.g. txcd_10000000')
+    .optional(),
+  STRIPE_TAX_CODE_SHOP: z
+    .string()
+    .regex(/^txcd_\d{8}$/, 'must be a Stripe tax code, e.g. txcd_99999999')
+    .optional(),
   // Signs webhook deliveries: from `stripe listen` locally, or the Dashboard endpoint.
   STRIPE_WEBHOOK_SECRET: z
     .string()
@@ -213,6 +227,9 @@ function groupProblems(env) {
     if (paymentsOn && !env[key]) {
       problems.push(`✖ is required for payments (with the other Stripe settings)\n  → at ${key}`);
     }
+  }
+  if (env.STRIPE_TAX === 'on' && !paymentsOn) {
+    problems.push('✖ sales tax needs payments switched on\n  → at STRIPE_SECRET_KEY');
   }
   if (paymentsOn && !env.PUBLIC_URL) {
     problems.push(
@@ -412,6 +429,14 @@ export function loadConfig(rawEnv) {
           webhookSecret: e.STRIPE_WEBHOOK_SECRET,
           currency: e.PAYMENT_CURRENCY,
           mode: e.PAYMENTS_MODE,
+          // null = no sales tax at checkout (ADR 0028).
+          tax:
+            e.STRIPE_TAX === 'on'
+              ? Object.freeze({
+                  digitalTaxCode: e.STRIPE_TAX_CODE_DIGITAL ?? null,
+                  shopTaxCode: e.STRIPE_TAX_CODE_SHOP ?? null,
+                })
+              : null,
         })
       : null,
     // null = giving is off: no donations are recorded and no trees are requested.

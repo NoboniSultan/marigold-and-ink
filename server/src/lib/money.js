@@ -41,6 +41,65 @@ export function splitDeposit(totalCents, depositPercent) {
   return { depositCents, balanceCents: totalCents - depositCents };
 }
 
+/**
+ * Sales tax on refunds (milestone 14d, ADR 0028). A payment is stored as its amount before
+ * tax plus the tax Stripe added. A refund gives back its share of that tax, in proportion,
+ * and the refund that returns the last of the amount returns the last of the tax, so the
+ * refunds of a payment never give back more or less tax than it took.
+ *
+ * `refunded*` are what earlier refunds of the same payment already gave back (or are
+ * giving back).
+ */
+function remainingOf({ baseCents, taxCents, refundedBaseCents, refundedTaxCents }) {
+  assertCents(baseCents, 'base');
+  assertCents(taxCents, 'tax');
+  const base = baseCents - assertCents(refundedBaseCents, 'refunded base');
+  const tax = taxCents - assertCents(refundedTaxCents, 'refunded tax');
+  if (base < 0 || tax < 0) throw new RangeError('more was refunded than was paid');
+  return { base, tax };
+}
+
+/** a * b / c, rounded half up, in integers (c > 0). */
+const mulDivRound = (a, b, c) => Math.floor((a * b * 2 + c) / (c * 2));
+
+/**
+ * The tax to give back with a refund of `refundCents` (before tax):
+ *
+ *   taxShareCents({ refundCents: 5000, baseCents: 10000, taxCents: 888,
+ *                   refundedBaseCents: 0, refundedTaxCents: 0 })  -> 444
+ */
+export function taxShareCents({ refundCents, ...payment }) {
+  assertCents(refundCents, 'refund');
+  const remaining = remainingOf(payment);
+  if (refundCents > remaining.base) throw new RangeError('refund is more than what is left');
+  if (refundCents === remaining.base) return remaining.tax;
+  return Math.min(remaining.tax, mulDivRound(refundCents, payment.taxCents, payment.baseCents));
+}
+
+/**
+ * Splits a refund Stripe reports (tax included, e.g. one made in the Stripe Dashboard) into
+ * its amount before tax and its tax, in the payment's proportion:
+ *
+ *   splitRefundCents({ grossCents: 5444, baseCents: 10000, taxCents: 888,
+ *                      refundedBaseCents: 0, refundedTaxCents: 0 })
+ *     -> { baseCents: 5000, taxCents: 444 }
+ */
+export function splitRefundCents({ grossCents, ...payment }) {
+  assertCents(grossCents, 'refund');
+  const remaining = remainingOf(payment);
+  if (grossCents >= remaining.base + remaining.tax) {
+    // All that's left (or, from the Dashboard, more than we know of: kept as base).
+    return {
+      baseCents: grossCents - remaining.tax,
+      taxCents: remaining.tax,
+    };
+  }
+  // Here the payment had more than `grossCents` left, so its gross is above 0.
+  const gross = payment.baseCents + payment.taxCents;
+  const taxCents = Math.min(remaining.tax, mulDivRound(grossCents, payment.taxCents, gross));
+  return { baseCents: grossCents - taxCents, taxCents };
+}
+
 /** Sums cents, refusing anything that isn't a non-negative integer. */
 export function sumCents(amounts) {
   return amounts.reduce((total, amount) => total + assertCents(amount), 0);
