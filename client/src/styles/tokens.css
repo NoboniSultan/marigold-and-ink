@@ -17,9 +17,9 @@
   --color-rule: #e6e1e2; /* borders and dividers */
   --color-marigold: #ff965b; /* accent only: buttons, underlines, active states, focus */
 
-  /* Chalkboard (Home sketchbook): black, as the owner asked, with chalk dust over it */
-  --color-chalkboard: #141414;
-  --chalk: color-mix(in srgb, var(--color-white) 7%, transparent);
+  /* The Home sketchbook's cover boards: black, as the owner asked (2026-12-02). The book
+     sits on the owner's marigold background image (assets/sketchbook-background.webp). */
+  --color-book-cover: #141414;
 
   /* Notebook paper (Home hero): ruled lines and the margin, derived from the palette */
   --paper-line: color-mix(in srgb, var(--color-ink) 12%, transparent);

@@ -19,6 +19,8 @@ export type SpineEdge = 'left' | 'right';
 interface Palette {
   paper: string;
   ink: string;
+  /** The cover boards (black). */
+  cover: string;
   gray: string;
   rule: string;
   display: string;
@@ -34,6 +36,7 @@ export function readPalette(): Palette {
   palette ??= {
     paper: token('--color-white'),
     ink: token('--color-ink'),
+    cover: token('--color-book-cover'),
     gray: token('--color-gray'),
     rule: token('--color-rule'),
     display: token('--font-display'),
@@ -161,7 +164,7 @@ export async function coverTexture(aspect: number): Promise<CanvasTexture> {
   canvas.width = CANVAS_WIDTH;
   canvas.height = Math.round(CANVAS_WIDTH / aspect);
   const context = canvas.getContext('2d')!;
-  context.fillStyle = colors.ink;
+  context.fillStyle = colors.cover;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   // A faint cloth grain.

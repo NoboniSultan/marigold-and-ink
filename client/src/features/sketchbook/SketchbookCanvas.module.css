@@ -10,19 +10,11 @@
   border-radius: var(--radius);
   overflow: hidden;
   /*
-   * A chalkboard: black, with fine chalk dust (small-scale noise) and the soft, streaky
-   * haze of half-erased chalk (large-scale noise, stretched sideways like eraser strokes).
-   * Both are inline SVG noise filters, so there's no image to download.
+   * The owner's marigold background (2026-12-02): a soft glow, darker in the middle, with
+   * fine specks. Marigold shows until it loads. Re-encoded to WebP without metadata.
    */
-  background-color: var(--color-chalkboard);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.02' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.3 -0.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 30% 20%, var(--chalk), transparent 60%);
-  background-size:
-    240px 240px,
-    cover,
-    cover;
+  background: var(--color-marigold) url('../../assets/sketchbook-background.webp') center / cover
+    no-repeat;
   touch-action: pan-y; /* vertical swipes scroll the page; horizontal ones turn pages */
   cursor: grab;
 }
@@ -64,8 +56,9 @@
   padding: var(--space-1) var(--space-4);
   border-radius: 999px;
   font-size: var(--text-sm);
+  /* White on translucent Ink, readable over the light edges of the background too. */
   color: var(--color-white);
-  background: color-mix(in srgb, var(--color-white) 14%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 72%, transparent);
   pointer-events: none;
   text-align: center;
 }

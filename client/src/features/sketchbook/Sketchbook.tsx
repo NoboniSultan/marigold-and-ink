@@ -1,5 +1,5 @@
 /**
- * The 3D sketchbook: a book on a chalkboard that opens as Home loads, then one artwork per
+ * The 3D sketchbook: a book on the marigold background that opens as Home loads, then one artwork per
  * spread (see sketchbook.ts for the layout, the paper model, and the arithmetic).
  *
  * - Covers: both are hinged at the spine. The front one opens as Home loads (once the
@@ -292,7 +292,7 @@ function moveHinge(
   hinge.value = instant ? hinge.to : hingeProgress(hinge.from, hinge.to, now - hinge.start);
 }
 
-/** A cover board: Ink, with lighter edges so it reads against the dark chalkboard. */
+/** A cover board: black, with slightly lighter edges like the worn edge of a cloth cover. */
 function Board({ color, edge }: { color: Color; edge: Color }) {
   return (
     <mesh position={[BOARD_WIDTH / 2, 0, 0]}>
@@ -399,9 +399,9 @@ export function Sketchbook(props: SketchbookProps) {
   const shadow = useMemo(() => shadowTexture(), []);
   const colors = useMemo(() => {
     const palette = readPalette();
-    const ink = new Color(palette.ink);
-    // The boards' edges: Ink lightened, like the worn edge of a cloth cover.
-    return { ink, edge: ink.clone().lerp(new Color(palette.paper), 0.28) };
+    const cover = new Color(palette.cover);
+    // The boards' edges: black lightened, like the worn edge of a cloth cover.
+    return { cover, edge: cover.clone().lerp(new Color(palette.paper), 0.28) };
   }, []);
   useEffect(
     () => () => {
@@ -476,10 +476,10 @@ export function Sketchbook(props: SketchbookProps) {
       </mesh>
 
       {/* Back cover: under the pages on the right; shut over them once every page is turned. */}
-      <Cover hinge={back} heights={[BOARD_Z, shutHeight]} color={colors.ink} edge={colors.edge} />
+      <Cover hinge={back} heights={[BOARD_Z, shutHeight]} color={colors.cover} edge={colors.edge} />
 
       {/* Front cover: shut over the pages, lettering up; open, under the left-hand pages. */}
-      <Cover hinge={front} heights={[shutHeight, BOARD_Z]} color={colors.ink} edge={colors.edge}>
+      <Cover hinge={front} heights={[shutHeight, BOARD_Z]} color={colors.cover} edge={colors.edge}>
         {outside && (
           <mesh position={[BOARD_WIDTH / 2, 0, face]}>
             <planeGeometry args={[BOARD_WIDTH - 0.006, BOARD_HEIGHT]} />
