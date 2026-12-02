@@ -62,15 +62,14 @@ const envSchema = z.object({
 
   // Stripe payments: the two secrets switch payments on, and then all three are required
   // (checked below). The currency alone may be set in advance. Secrets: .env / Render only.
-  // Test mode only: a live key (sk_live_ / rk_live_) is refused, so this app can't take
-  // real money by accident.
   STRIPE_SECRET_KEY: z
     .string()
-    .regex(
-      /^(sk|rk)_test_\w+$/,
-      'must be a Stripe test-mode key (sk_test_…); live keys are refused',
-    )
+    .regex(/^(sk|rk)_(test|live)_\w+$/, 'must be a Stripe secret key (sk_test_… or sk_live_…)')
     .optional(),
+  // Test or real money (milestone 14c, ADR 0027). 'test' unless set: real money is only ever
+  // taken on purpose. 'live' needs production, live keys for Stripe and Shippo, and Digital
+  // Humani's production environment (checked below); 'test' refuses every live key.
+  PAYMENTS_MODE: z.enum(['test', 'live']).default('test'),
   // Signs webhook deliveries: from `stripe listen` locally, or the Dashboard endpoint.
   STRIPE_WEBHOOK_SECRET: z
     .string()
@@ -270,20 +269,46 @@ function groupProblems(env) {
       );
     }
   }
-  // Like trees: a live token buys real postage, paid by the owner, while payments are test-only.
-  if (env.SHIPPO_API_KEY?.startsWith('shippo_live_')) {
-    problems.push(
-      "✖ a live token buys real postage while payments are test-only; use a 'shippo_test_' token\n  → at SHIPPO_API_KEY",
-    );
-  }
-  // Stripe only ever takes test money (live keys are refused), so real trees would be paid
-  // for by the owner with no real income behind them.
-  if (env.DIGITALHUMANI_ENVIRONMENT === 'production') {
-    problems.push(
-      "✖ 'production' plants real trees, paid for by the owner, while payments are test-only; use 'sandbox'\n  → at DIGITALHUMANI_ENVIRONMENT",
-    );
-  }
+  problems.push(...modeProblems(env, { paymentsOn, shippingOn, givingOn }));
   return problems.length ? problems.join('\n') : null;
+}
+
+/**
+ * Test or real money (milestone 14c, ADR 0027): every service must agree with
+ * PAYMENTS_MODE. In test mode a live key would buy real postage or plant real trees with
+ * no real income behind them; in live mode a test key would take no money, or buy labels
+ * that ship nothing. Live mode is for production only.
+ */
+function modeProblems(env, { paymentsOn, shippingOn, givingOn }) {
+  const problems = [];
+  const live = env.PAYMENTS_MODE === 'live';
+  const want = live ? 'live' : 'test';
+  if (live && (env.NODE_ENV ?? 'development') !== 'production') {
+    problems.push('✖ live payments only run in production\n  → at PAYMENTS_MODE');
+  }
+  if (live && !paymentsOn) {
+    problems.push('✖ live mode needs the live Stripe keys\n  → at STRIPE_SECRET_KEY');
+  }
+  if (env.STRIPE_SECRET_KEY && !env.STRIPE_SECRET_KEY.includes(`_${want}_`)) {
+    problems.push(
+      `✖ PAYMENTS_MODE is '${want}', so use a ${want}-mode key (sk_${want}_…)\n  → at STRIPE_SECRET_KEY`,
+    );
+  }
+  if (shippingOn && env.SHIPPO_API_KEY && !env.SHIPPO_API_KEY.startsWith(`shippo_${want}_`)) {
+    problems.push(
+      live
+        ? "✖ live payments need real labels; use a 'shippo_live_' token\n  → at SHIPPO_API_KEY"
+        : "✖ a live token buys real postage while payments are test-only; use a 'shippo_test_' token\n  → at SHIPPO_API_KEY",
+    );
+  }
+  if (givingOn && env.DIGITALHUMANI_ENVIRONMENT !== (live ? 'production' : 'sandbox')) {
+    problems.push(
+      live
+        ? "✖ live payments promise real trees; use 'production'\n  → at DIGITALHUMANI_ENVIRONMENT"
+        : "✖ 'production' plants real trees, paid for by the owner, while payments are test-only; use 'sandbox'\n  → at DIGITALHUMANI_ENVIRONMENT",
+    );
+  }
+  return problems;
 }
 
 function emailTransport(env) {
@@ -386,6 +411,7 @@ export function loadConfig(rawEnv) {
           secretKey: e.STRIPE_SECRET_KEY,
           webhookSecret: e.STRIPE_WEBHOOK_SECRET,
           currency: e.PAYMENT_CURRENCY,
+          mode: e.PAYMENTS_MODE,
         })
       : null,
     // null = giving is off: no donations are recorded and no trees are requested.

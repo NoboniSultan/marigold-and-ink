@@ -157,7 +157,7 @@ describe('Admin: commissions', () => {
 });
 
 describe('Admin: one commission', () => {
-  it('generates a quote for a new request, then sends it', async () => {
+  it('writes a quote at the owner’s price for a new request, then sends it', async () => {
     const user = userEvent.setup();
     let quote: Quote | null = null;
     const calls = api({
@@ -189,9 +189,16 @@ describe('Admin: one commission', () => {
       'href',
       'mailto:ana@example.com',
     );
-    await user.click(await screen.findByRole('button', { name: 'Generate quote' }));
+    const form = await screen.findByRole('form', { name: 'Write a quote' });
+    await user.type(within(form).getByLabelText('Price (USD)', { exact: false }), '110');
+    await user.type(within(form).getByLabelText('Description (optional)'), 'A3 ink portrait');
+    await user.click(within(form).getByRole('button', { name: 'Save the quote' }));
 
     expect(await screen.findByText('A3 ink portrait')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      amountCents: 11000,
+      description: 'A3 ink portrait',
+    });
     expect(screen.getByText(/Total \(deposit \$55\.00, balance \$55\.00\)/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Send quote to the client' }));
@@ -203,12 +210,15 @@ describe('Admin: one commission', () => {
     ]);
   });
 
-  it('adjusts a draft in exact cents, and explains a bad amount', async () => {
+  it('changes a draft’s price in exact cents, and explains a bad amount', async () => {
     const user = userEvent.setup();
     const calls = api({
       extra: (call) => {
         if (call.path === '/admin/commissions/2') return { body: { data: details() } };
-        if (call.path === '/commissions/2/quote') return { body: { data: DRAFT } };
+        if (call.path === '/commissions/2/quote' && call.method === 'GET') {
+          return { body: { data: DRAFT } };
+        }
+        if (call.path === '/commissions/2/quote') return { status: 201, body: { data: DRAFT } };
         if (call.path === '/commissions/2/payments') {
           return { body: { data: [], meta: { paymentsEnabled: true, currency: 'usd' } } };
         }
@@ -217,20 +227,20 @@ describe('Admin: one commission', () => {
     });
     renderRoute('/admin/commissions/2');
 
-    const amount = await screen.findByLabelText('New total (USD)');
+    const form = await screen.findByRole('form', { name: 'Change the price' });
+    const amount = within(form).getByLabelText('New price (USD)', { exact: false });
     await user.type(amount, 'lots');
-    await user.type(screen.getByLabelText('Reason (the client sees it)'), 'Returning client');
-    await user.click(screen.getByRole('button', { name: 'Adjust price' }));
+    await user.click(within(form).getByRole('button', { name: 'Change the price' }));
     expect(await screen.findByText(/Enter an amount in dollars/)).toBeInTheDocument();
 
     await user.clear(amount);
     await user.type(amount, '99.90');
-    await user.click(screen.getByRole('button', { name: 'Adjust price' }));
+    await user.click(within(form).getByRole('button', { name: 'Change the price' }));
 
     await waitFor(() =>
-      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
-        adjustedAmountCents: 9990,
-        adjustmentNote: 'Returning client',
+      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+        amountCents: 9990,
+        description: 'A3 ink portrait',
       }),
     );
   });

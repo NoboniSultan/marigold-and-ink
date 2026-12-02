@@ -1,18 +1,13 @@
 import * as quotesService from './quotes.service.js';
 import { sendQueuedEmails } from '../../lib/sendQueuedEmails.ts';
 
-export async function generate(req, res) {
-  const quote = await quotesService.generateQuote(req.validated.params.id);
+export async function write(req, res) {
+  const quote = await quotesService.writeQuote(req.validated.params.id, req.validated.body);
   res.status(201).json({ data: quote });
 }
 
 export async function get(req, res) {
   const quote = await quotesService.getQuote(req.validated.params.id, req.user);
-  res.json({ data: quote });
-}
-
-export async function adjust(req, res) {
-  const quote = await quotesService.adjustQuote(req.validated.params.id, req.validated.body);
   res.json({ data: quote });
 }
 

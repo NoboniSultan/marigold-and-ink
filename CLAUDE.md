@@ -10,12 +10,12 @@ Guidance for Claude Code sessions working on Marigold & Ink. Read `docs/proposal
 4. **Small, reviewable steps.** Make small commits. Show a new folder structure before creating many files.
 5. **Milestone gate.** Run lint and the full test suite and show the results (including coverage). Update the README and `CHANGELOG.md`. Summarize what was built, what was tested, and what is open. Commit, push, and open a PR. Then **stop and wait for approval**.
 6. **Stay in scope.** Put ideas for later in `docs/backlog.md` instead of building them.
-7. **Never commit secrets.** Real values live only in `.env` (gitignored). Stripe stays in test mode.
+7. **Never commit secrets.** Real values live only in `.env` (gitignored). Payments are test mode everywhere but production, and live only with `PAYMENTS_MODE=live` (ADR 0027, `docs/going-live.md`).
 8. **On failure,** show the error, explain the likely cause, and propose a fix before applying anything large.
 
 ## Stack
 
-Node.js 26 LTS with **ES modules** (`"type": "module"`), Express, PostgreSQL via `pg` with raw parameterized SQL, zod, pino, Redis, Stripe (test mode), **Vitest** and Supertest, ESLint and Prettier, React with Vite and React Router. See ADR 0002 for why ESM and Vitest.
+Node.js 26 LTS with **ES modules** (`"type": "module"`), Express, PostgreSQL via `pg` with raw parameterized SQL, zod, pino, Redis, Stripe (test mode outside production), **Vitest** and Supertest, ESLint and Prettier, React with Vite and React Router. See ADR 0002 for why ESM and Vitest.
 
 **TypeScript** (ADR 0008, `docs/typescript-guide.md`): new code is `.ts`, run directly by Node's type stripping (no build) and checked by `npm run typecheck` (CI). Import with the real extension (`./x.ts`), write type-only imports as `import type`, and use no `enum`/`namespace`/parameter properties. API types shared with the client live in `shared/types/` and are imported only as `import type ... from '@shared/...'`. Check responses with `satisfies ApiResponse<T>`. Leave the four conversions listed in the TypeScript guide for the owner.
 
@@ -99,8 +99,9 @@ npm run lint && npm run typecheck && npm run build
 - Change a commission's status **only** through `commissionsService.applyTransition(...)`. It locks the row, checks the state machine, updates, and writes the event in one transaction. Pass `{ client }` to join an existing transaction. Never `UPDATE commissions SET status` anywhere else.
 - Transitions with `via` (`quote`, `refund`) belong to a dedicated flow; the generic status endpoint can't trigger them.
 - To change the lifecycle, edit `TRANSITIONS` in `commissions.stateMachine.ts` **and** the independent `EXPECTED` table in its test, then update `docs/state-machine.md`.
-- Prices come only from `pricing.engine.ts` + active `pricing_rules`; never trust amounts from a request. Use `lib/money.js` for all arithmetic (`percentOfCents`, `splitDeposit`, `sumCents`).
-- `DEPOSIT_PERCENT` and `COMMISSION_REVISION_LIMIT` are owner-set business values with no code defaults. The current values (50, 2) and the seeded prices are **placeholders**.
+- Commission prices come only from the owner's quote (`POST /commissions/:id/quote`, admin only; ADR 0027). Shop prices come only from product variants. Never trust amounts from a client's request. The seeded `pricing_rules` only list the request form's options; they set no price. Use `lib/money.js` for all arithmetic (`percentOfCents`, `splitDeposit`, `sumCents`).
+- `DEPOSIT_PERCENT` and `COMMISSION_REVISION_LIMIT` are owner-set business values with no code defaults. The current values (50, 2) are **placeholders** until the owner confirms them (`docs/going-live.md`).
+- Payments, orders, and donations carry `livemode`. New ones take `isLive()` (`lib/paymentMode.ts`). Reports, the public tree count, the donations list, and tree requests count only the current mode's rows. Webhook events from the other mode are ignored.
 - The state machine, pricing engine, and money helpers have 100% coverage thresholds; `npm run test:coverage` fails below them.
 
 ## Gallery, content, and media rules (ADR 0007)

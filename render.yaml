@@ -75,9 +75,13 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      # Stripe payments, test mode only (sk_test_ keys; live keys are refused). Off until
-      # both secrets are set in the Dashboard; the webhook secret comes from the Dashboard
-      # endpoint for <PUBLIC_URL>/api/v1/webhooks/stripe.
+      # Stripe payments. Off until both secrets are set in the Dashboard; the webhook secret
+      # comes from the Dashboard endpoint for <PUBLIC_URL>/api/v1/webhooks/stripe (a live
+      # endpoint has its own secret). See docs/going-live.md.
+      # PAYMENTS_MODE: 'test' (the default) or 'live'. Every key must match it: live needs
+      # sk_live_, shippo_live_, and DIGITALHUMANI_ENVIRONMENT=production (ADR 0027).
+      - key: PAYMENTS_MODE
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_WEBHOOK_SECRET

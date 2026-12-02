@@ -21,6 +21,7 @@ import { withTransaction } from '../../db/transaction.ts';
 import { BusinessRuleError, ConflictError, NotFoundError } from '../../errors/index.js';
 import { todayInBusinessZone } from '../../lib/businessTime.ts';
 import { logger } from '../../lib/logger.js';
+import { isLive } from '../../lib/paymentMode.ts';
 import { treesFor } from './giving.calculator.ts';
 import * as givingRepository from './giving.repository.ts';
 
@@ -137,7 +138,7 @@ export async function requestPendingTrees(
   const result = { requested: 0, failed: 0 };
   if (!planter) return result;
 
-  for (const id of await givingRepository.listPendingTreeDonationIds()) {
+  for (const id of await givingRepository.listPendingTreeDonationIds(isLive())) {
     try {
       if (await requestOne(id, planter)) result.requested += 1;
     } catch (err) {
@@ -180,7 +181,7 @@ async function requestOne(id: number, planter: TreePlanter): Promise<boolean> {
 
 /** GET /giving: the public total for the Giving page. */
 export async function getPublicTotals(): Promise<{ trees: number }> {
-  return { trees: await givingRepository.treesFunded() };
+  return { trees: await givingRepository.treesFunded(isLive()) };
 }
 
 /**
@@ -225,6 +226,7 @@ export async function listDonations({
 }) {
   const { donations, total } = await givingRepository.listDonations({
     status,
+    livemode: isLive(),
     limit: pageSize,
     offset: (page - 1) * pageSize,
   });
@@ -271,5 +273,5 @@ export async function markDonationsPaid(
 }
 
 export function monthlyGiving(year: number, timeZone: string) {
-  return givingRepository.monthlyGiving(year, timeZone);
+  return givingRepository.monthlyGiving(year, timeZone, isLive());
 }

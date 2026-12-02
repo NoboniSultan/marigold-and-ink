@@ -1,7 +1,8 @@
 /**
  * Stripe webhooks: Stripe tells us a payment or refund happened.
  *
- * - The signature is checked first; anything not signed by Stripe is refused.
+ * - The signature is checked first; anything not signed by Stripe is refused. An event from
+ *   the other mode (test or live, ADR 0027) is then ignored.
  * - Each event is handled in one transaction that first records its ID in
  *   processed_webhook_events. A duplicate delivery finds the ID already there and does
  *   nothing. If handling fails, everything (including that record) rolls back, the
@@ -12,6 +13,7 @@
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../db/transaction.ts';
 import { logger } from '../../lib/logger.js';
+import { isLive } from '../../lib/paymentMode.ts';
 import type {
   PaymentEvent,
   PaymentGateway,
@@ -35,6 +37,15 @@ export async function handleStripeWebhook(
 ): Promise<{ duplicate: boolean }> {
   const { gateway } = requireGateway(gatewayOrNull);
   const event = gateway.parseWebhook(rawBody, signature); // throws WebhookSignatureError
+  // A test event reaching the live site (or the reverse) is never acted on (ADR 0027).
+  // It's answered 200 so Stripe stops sending it, and logged so the setup can be fixed.
+  if (event.livemode !== isLive()) {
+    logger.warn(
+      { eventId: event.id, type: event.stripeType, livemode: event.livemode },
+      'Stripe event from the other mode ignored (check the webhook endpoint and keys)',
+    );
+    return { duplicate: false };
+  }
   // Emails about what this event did are queued in its transaction (milestone 13); the
   // controller sends them once it has committed.
   return withTransaction(async (tx) => {

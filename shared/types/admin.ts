@@ -44,10 +44,14 @@ export interface Quote {
   balanceCents: number;
 }
 
-/** PATCH /commissions/:id/quote: change a draft's price, with the reason. */
-export interface AdjustQuoteRequest {
-  adjustedAmountCents: number;
-  adjustmentNote: string;
+/**
+ * POST /commissions/:id/quote: the owner's price for a request (milestone 14c), as a new
+ * draft. `description` is a short label kept with the quote (the client's page shows only
+ * the total, though the label is in their data download).
+ */
+export interface WriteQuoteRequest {
+  amountCents: number;
+  description?: string;
 }
 
 /** POST /commissions/:id/transitions. */

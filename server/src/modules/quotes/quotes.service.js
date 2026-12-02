@@ -1,8 +1,6 @@
 import * as quotesRepository from './quotes.repository.js';
 import { quoteExpiresAt } from '../reminders/reminders.rules.ts';
 import * as commissionsService from '../commissions/commissions.service.js';
-import * as pricingService from '../pricing/pricing.service.js';
-import { calculateQuote } from '../pricing/pricing.engine.ts';
 import { actorFromUser } from '../commissions/commissions.stateMachine.ts';
 import { withTransaction } from '../../db/transaction.ts';
 import { ConflictError, NotFoundError } from '../../errors/index.js';
@@ -13,7 +11,10 @@ function quoteNotFound() {
   return new NotFoundError('No quote for this commission', { code: 'QUOTE_NOT_FOUND' });
 }
 
-/** The price that applies: the admin's adjustment if there is one, otherwise the computed price. */
+/**
+ * The price that applies. Quotes written since milestone 14c carry the owner's price as
+ * their computed amount; older ones may have an adjustment, which wins.
+ */
 function totalOf(quote) {
   return quote.adjustedAmountCents ?? quote.computedAmountCents;
 }
@@ -37,11 +38,15 @@ async function requireDraft(commissionId, client) {
 }
 
 /**
- * Admin: compute a draft quote from the active pricing rules. Only while the commission is
- * an inquiry. Generating again replaces the previous draft (it's marked superseded, so the
- * history stays). The commission row is locked so two generations can't race.
+ * Admin: write a draft quote at the owner's own price (milestone 14c, ADR 0027): the owner
+ * prices each request after reading it, so nothing is computed from the pricing rules.
+ * `description` is an optional label for the owner (the client's page shows only the
+ * total; the label is in their data download). Only
+ * while the commission is an inquiry. Writing again replaces the previous draft (it's
+ * marked superseded, so the history stays). The commission row is locked so two writes
+ * can't race.
  */
-export async function generateQuote(commissionId) {
+export async function writeQuote(commissionId, { amountCents, description }) {
   return withTransaction(async (client) => {
     const commission = await commissionsService.lockCommission(commissionId, client);
     if (commission.status !== 'inquiry') {
@@ -51,28 +56,20 @@ export async function generateQuote(commissionId) {
       });
     }
 
-    const rules = await pricingService.getActiveRules(client);
-    const { lineItems, totalCents } = calculateQuote(commission, rules);
-
     const existing = await quotesRepository.findCurrent(commissionId, client);
     if (existing) await quotesRepository.supersede(existing.id, client);
 
+    const lineItems = [
+      {
+        code: 'commission',
+        label: description ?? 'Commission',
+        quantity: 1,
+        unitAmountCents: amountCents,
+        amountCents,
+      },
+    ];
     const quote = await quotesRepository.insertDraft(
-      { commissionId, computedAmountCents: totalCents, lineItems },
-      client,
-    );
-    return toQuoteView(quote);
-  });
-}
-
-/** Admin: override the computed price on a draft. A note explaining why is required. */
-export async function adjustQuote(commissionId, { adjustedAmountCents, adjustmentNote }) {
-  return withTransaction(async (client) => {
-    await commissionsService.lockCommission(commissionId, client);
-    const draft = await requireDraft(commissionId, client);
-    const quote = await quotesRepository.setAdjustment(
-      draft.id,
-      { adjustedAmountCents, adjustmentNote },
+      { commissionId, computedAmountCents: amountCents, lineItems },
       client,
     );
     return toQuoteView(quote);

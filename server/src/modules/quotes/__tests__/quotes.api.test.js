@@ -1,92 +1,75 @@
+/**
+ * Commission quotes. Since milestone 14c (ADR 0027) the owner writes each quote's price;
+ * nothing is computed from the pricing rules.
+ */
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../../app.js';
 import { pool } from '../../../db/pool.js';
 import { truncateAllTables } from '../../../../tests/setup/database.js';
-import { createPricingRule, createCommission } from '../../../../tests/factories/index.js';
+import { createCommission } from '../../../../tests/factories/index.js';
 import { loggedInAgent, TRUSTED_ORIGIN } from '../../../../tests/helpers/auth.js';
 
 const app = createApp();
 
-// Test prices (cents). DEPOSIT_PERCENT is 40 in the test environment.
-async function seedTestPrices() {
-  await createPricingRule({ ruleType: 'base', size: 'M', medium: 'ink', amountCents: 10_000 });
-  await createPricingRule({
-    ruleType: 'extra_subject',
-    size: null,
-    medium: null,
-    amountCents: 3_000,
-  });
-  await createPricingRule({ ruleType: 'rush', size: null, medium: null, amountCents: 2_501 });
-  for (const [fulfillmentType, amountCents] of [
-    ['digital', 0],
-    ['physical', 1_500],
-    ['mixed_media', 2_000],
-  ]) {
-    await createPricingRule({
-      ruleType: 'fulfillment',
-      size: null,
-      medium: null,
-      fulfillmentType,
-      amountCents,
-    });
-  }
-}
+beforeEach(truncateAllTables);
 
-beforeEach(async () => {
-  await truncateAllTables();
-  await seedTestPrices();
-});
-
+// DEPOSIT_PERCENT is 40 in the test environment.
 const quoteUrl = (id) => `/api/v1/commissions/${id}/quote`;
-const generate = (agent, id) => agent.post(quoteUrl(id)).set('Origin', TRUSTED_ORIGIN);
-const adjust = (agent, id, body) =>
-  agent.patch(quoteUrl(id)).set('Origin', TRUSTED_ORIGIN).send(body);
+const write = (agent, id, body = { amountCents: 17_001 }) =>
+  agent.post(quoteUrl(id)).set('Origin', TRUSTED_ORIGIN).send(body);
 const send = (agent, id) => agent.post(`${quoteUrl(id)}/send`).set('Origin', TRUSTED_ORIGIN);
 
-function inquiry(overrides = {}) {
-  return createCommission({
-    size: 'M',
-    medium: 'ink',
-    subjectCount: 2,
-    fulfillmentType: 'physical',
-    isRush: true,
-    ...overrides,
-  });
-}
+const inquiry = (overrides = {}) => createCommission(overrides);
 
-describe('POST /commissions/:id/quote (generate)', () => {
-  it('computes an itemized draft from the active pricing rules', async () => {
+describe('POST /commissions/:id/quote (the owner writes the price)', () => {
+  it('saves a draft at the price given, with the deposit and balance it implies', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
 
-    const res = await generate(agent, commission.id);
+    const res = await write(agent, commission.id, {
+      amountCents: 17_001,
+      description: '  A3 ink portrait, two subjects  ',
+    });
 
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({
       status: 'draft',
-      computedAmountCents: 10_000 + 3_000 + 1_500 + 2_501,
+      computedAmountCents: 17_001,
       adjustedAmountCents: null,
       totalCents: 17_001,
       depositCents: 6_800, // 40% of 17,001 = 6,800.4, rounded half up
       balanceCents: 10_201,
       sentAt: null,
+      lineItems: [
+        {
+          code: 'commission',
+          label: 'A3 ink portrait, two subjects',
+          quantity: 1,
+          unitAmountCents: 17_001,
+          amountCents: 17_001,
+        },
+      ],
     });
-    expect(res.body.data.lineItems.map((i) => [i.code, i.amountCents])).toEqual([
-      ['base', 10_000],
-      ['extra_subject', 3_000],
-      ['fulfillment', 1_500],
-      ['rush', 2_501],
-    ]);
+  });
+
+  it('labels it "Commission" without a description', async () => {
+    const { agent } = await loggedInAgent(app, { role: 'admin' });
+    const commission = await inquiry();
+
+    const res = await write(agent, commission.id, { amountCents: 5_000, description: '  ' });
+
+    expect(res.body.data.lineItems[0].label).toBe('Commission');
   });
 
   it('replaces an earlier draft, keeping it as superseded history', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
 
-    await generate(agent, commission.id);
-    await generate(agent, commission.id);
+    await write(agent, commission.id, { amountCents: 9_000 });
+    const res = await write(agent, commission.id, { amountCents: 9_500 });
 
+    expect(res.body.data.totalCents).toBe(9_500);
     const { rows } = await pool.query(
       'SELECT status FROM quotes WHERE commission_id = $1 ORDER BY id',
       [commission.id],
@@ -94,23 +77,30 @@ describe('POST /commissions/:id/quote (generate)', () => {
     expect(rows.map((r) => r.status)).toEqual(['superseded', 'draft']);
   });
 
-  it('returns 422 PRICING_RULE_MISSING when the request uses an unpriced combination', async () => {
+  it.each([
+    ['no price', {}, 'amountCents'],
+    ['a price of $0', { amountCents: 0 }, 'amountCents'],
+    ['fractional cents', { amountCents: 150.5 }, 'amountCents'],
+    ['an absurd price', { amountCents: 10_000_001 }, 'amountCents'],
+    ['a long description', { amountCents: 100, description: 'x'.repeat(201) }, 'description'],
+    ['an unknown field', { amountCents: 100, adjustmentNote: 'x' }, ''],
+  ])('rejects %s (400)', async (_label, body, field) => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
-    const commission = await inquiry({ medium: 'charcoal' });
+    const commission = await inquiry();
 
-    const res = await generate(agent, commission.id);
+    const res = await write(agent, commission.id, body);
 
-    expect(res.status).toBe(422);
-    expect(res.body.error.code).toBe('PRICING_RULE_MISSING');
+    expect(res.status).toBe(400);
+    if (field) expect(res.body.error.details.map((d) => d.path)).toContain(field);
   });
 
   it('returns 409 QUOTE_NOT_ALLOWED once the commission is past inquiry', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
-    await generate(agent, commission.id);
+    await write(agent, commission.id);
     await send(agent, commission.id);
 
-    const res = await generate(agent, commission.id);
+    const res = await write(agent, commission.id);
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('QUOTE_NOT_ALLOWED');
@@ -120,93 +110,25 @@ describe('POST /commissions/:id/quote (generate)', () => {
     const { agent, user } = await loggedInAgent(app);
     const commission = await inquiry({ clientId: user.id });
 
-    expect((await generate(agent, commission.id)).status).toBe(403);
-    expect((await generate(request(app), commission.id)).status).toBe(401);
+    expect((await write(agent, commission.id)).status).toBe(403);
+    expect((await write(request(app), commission.id)).status).toBe(401);
   });
 
   it('returns 404 for a missing commission and 400 for a bad id', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
 
-    expect((await generate(agent, 999999)).body.error.code).toBe('COMMISSION_NOT_FOUND');
-    expect((await generate(agent, 'abc')).status).toBe(400);
+    expect((await write(agent, 999999)).body.error.code).toBe('COMMISSION_NOT_FOUND');
+    expect((await write(agent, 'abc')).status).toBe(400);
   });
-});
 
-describe('PATCH /commissions/:id/quote (admin adjustment)', () => {
-  it('overrides the price with a note, keeping the computed amount', async () => {
+  it('no longer takes adjustments (the PATCH route is gone)', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
-    await generate(agent, commission.id);
-
-    const res = await adjust(agent, commission.id, {
-      adjustedAmountCents: 15_000,
-      adjustmentNote: 'Returning client discount',
-    });
-
-    expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({
-      computedAmountCents: 17_001,
-      adjustedAmountCents: 15_000,
-      adjustmentNote: 'Returning client discount',
-      totalCents: 15_000,
-      depositCents: 6_000,
-      balanceCents: 9_000,
-    });
-  });
-
-  it.each([
-    ['without a note', { adjustedAmountCents: 15_000 }, 'adjustmentNote'],
-    ['with a blank note', { adjustedAmountCents: 15_000, adjustmentNote: '   ' }, 'adjustmentNote'],
-    [
-      'with fractional cents',
-      { adjustedAmountCents: 150.5, adjustmentNote: 'x' },
-      'adjustedAmountCents',
-    ],
-    [
-      'with a negative amount',
-      { adjustedAmountCents: -1, adjustmentNote: 'x' },
-      'adjustedAmountCents',
-    ],
-  ])('rejects an adjustment %s (400)', async (_label, body, field) => {
-    const { agent } = await loggedInAgent(app, { role: 'admin' });
-    const commission = await inquiry();
-    await generate(agent, commission.id);
-
-    const res = await adjust(agent, commission.id, body);
-
-    expect(res.status).toBe(400);
-    expect(res.body.error.details.map((d) => d.path)).toContain(field);
-  });
-
-  it('returns 404 QUOTE_NOT_FOUND with no draft, and 409 QUOTE_NOT_EDITABLE after sending', async () => {
-    const { agent } = await loggedInAgent(app, { role: 'admin' });
-    const commission = await inquiry();
-    const body = { adjustedAmountCents: 100, adjustmentNote: 'x' };
-
-    expect((await adjust(agent, commission.id, body)).body.error.code).toBe('QUOTE_NOT_FOUND');
-
-    await generate(agent, commission.id);
-    await send(agent, commission.id);
-    const res = await adjust(agent, commission.id, body);
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('QUOTE_NOT_EDITABLE');
-  });
-
-  it('is admin only (403 for a client, 401 without a session)', async () => {
-    const { agent, user } = await loggedInAgent(app);
-    const commission = await inquiry({ clientId: user.id });
-    const body = { adjustedAmountCents: 1, adjustmentNote: 'cheap' };
-
-    expect((await adjust(agent, commission.id, body)).status).toBe(403);
-    expect((await adjust(request(app), commission.id, body)).status).toBe(401);
-  });
-
-  it('returns 400 for a bad id', async () => {
-    const { agent } = await loggedInAgent(app, { role: 'admin' });
-
-    const res = await adjust(agent, 'abc', { adjustedAmountCents: 1, adjustmentNote: 'x' });
-
-    expect(res.status).toBe(400);
+    const res = await agent
+      .patch(quoteUrl(commission.id))
+      .set('Origin', TRUSTED_ORIGIN)
+      .send({ adjustedAmountCents: 1, adjustmentNote: 'x' });
+    expect(res.status).toBe(404);
   });
 });
 
@@ -214,7 +136,7 @@ describe('POST /commissions/:id/quote/send', () => {
   it('sends the quote: commission becomes quoted with total, deposit and balance, plus an event', async () => {
     const { agent, user: admin } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
-    const { body: draft } = await generate(agent, commission.id);
+    const { body: draft } = await write(agent, commission.id);
 
     const res = await send(agent, commission.id);
 
@@ -247,14 +169,15 @@ describe('POST /commissions/:id/quote/send', () => {
     });
   });
 
-  it('uses the adjusted amount when there is one', async () => {
+  it('sends an older draft at its adjusted price (quotes from before milestone 14c)', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
-    await generate(agent, commission.id);
-    await adjust(agent, commission.id, {
-      adjustedAmountCents: 12_345,
-      adjustmentNote: 'Simplified background',
-    });
+    await pool.query(
+      `INSERT INTO quotes (commission_id, computed_amount_cents, adjusted_amount_cents,
+                           adjustment_note, line_items, status)
+       VALUES ($1, 17001, 12345, 'Simplified background', '[]', 'draft')`,
+      [commission.id],
+    );
 
     const res = await send(agent, commission.id);
 
@@ -278,7 +201,7 @@ describe('POST /commissions/:id/quote/send', () => {
   it('cannot send twice', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
-    await generate(agent, commission.id);
+    await write(agent, commission.id);
     await send(agent, commission.id);
 
     const res = await send(agent, commission.id);
@@ -290,7 +213,7 @@ describe('POST /commissions/:id/quote/send', () => {
   it('rolls everything back if the commission was canceled meanwhile', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
-    await generate(agent, commission.id);
+    await write(agent, commission.id);
     await pool.query(`UPDATE commissions SET status = 'canceled' WHERE id = $1`, [commission.id]);
 
     const res = await send(agent, commission.id);
@@ -324,7 +247,7 @@ describe('GET /commissions/:id/quote', () => {
     const { agent: admin } = await loggedInAgent(app, { role: 'admin' });
     const { agent: client, user } = await loggedInAgent(app);
     const commission = await inquiry({ clientId: user.id });
-    await generate(admin, commission.id);
+    await write(admin, commission.id);
 
     const beforeSend = await client.get(quoteUrl(commission.id));
     expect(beforeSend.status).toBe(404);
@@ -339,7 +262,7 @@ describe('GET /commissions/:id/quote', () => {
   it('shows the admin the draft', async () => {
     const { agent } = await loggedInAgent(app, { role: 'admin' });
     const commission = await inquiry();
-    await generate(agent, commission.id);
+    await write(agent, commission.id);
 
     expect((await agent.get(quoteUrl(commission.id))).body.data.status).toBe('draft');
   });

@@ -84,19 +84,22 @@ export async function insertIncoming(
     amountCents,
     shippingCents = 0,
     currency,
+    livemode,
   }: {
     commissionId: number;
     type: 'deposit' | 'final';
     amountCents: number;
     shippingCents?: number;
     currency: string;
+    /** Real money (ADR 0027). */
+    livemode: boolean;
   },
   client: Db = pool,
 ): Promise<PaymentRecord> {
   const { rows } = await client.query(
-    `INSERT INTO payments (commission_id, type, amount_cents, shipping_cents, currency)
-     VALUES ($1, $2, $3, $4, $5) RETURNING ${COLUMNS}`,
-    [commissionId, type, amountCents, shippingCents, currency],
+    `INSERT INTO payments (commission_id, type, amount_cents, shipping_cents, currency, livemode)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
+    [commissionId, type, amountCents, shippingCents, currency, livemode],
   );
   return toPayment(rows[0]);
 }
@@ -208,8 +211,9 @@ export async function insertRefund(
   const { rows } = await client.query(
     `INSERT INTO payments (commission_id, type, refunded_payment_id, amount_cents, currency,
                            stripe_payment_intent_id, stripe_refund_id, status, reason,
-                           requested_by_user_id)
-     VALUES ($1, 'refund', $2, $3, $4, $5, $6, $7, $8, $9)
+                           requested_by_user_id, livemode)
+     VALUES ($1, 'refund', $2, $3, $4, $5, $6, $7, $8, $9,
+             (SELECT livemode FROM payments WHERE id = $2))
      RETURNING ${COLUMNS}`,
     [
       refund.commissionId,
@@ -329,6 +333,7 @@ export interface MonthlyPayments {
 export async function monthlyPayments(
   year: number,
   timeZone: string,
+  livemode: boolean,
   client: Db = pool,
 ): Promise<MonthlyPayments[]> {
   const { rows } = await client.query(
@@ -338,7 +343,7 @@ export async function monthlyPayments(
      ),
      moved AS (
        SELECT (created_at AT TIME ZONE $2)::date AS day, type, amount_cents, shipping_cents
-         FROM payments WHERE status = 'succeeded'
+         FROM payments WHERE status = 'succeeded' AND livemode = $3
      )
      SELECT to_char(months.starts, 'YYYY-MM') AS month,
        coalesce((SELECT sum(amount_cents) FROM moved
@@ -351,7 +356,7 @@ export async function monthlyPayments(
                   WHERE type = 'refund' AND day >= months.starts AND day < months.ends), 0)::int
          AS refunds_cents
        FROM months ORDER BY months.starts`,
-    [year, timeZone],
+    [year, timeZone, livemode],
   );
   return rows.map((row) => ({
     month: row.month,

@@ -44,6 +44,7 @@ import { withTransaction } from '../../db/transaction.ts';
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from '../../errors/index.js';
 import { assertCanAccessOwnedResource } from '../../lib/authorization.js';
 import { logger } from '../../lib/logger.js';
+import { isLive } from '../../lib/paymentMode.ts';
 import { toLimitOffset, toPageMeta } from '../../lib/pagination.js';
 import { requireGateway } from '../payments/payments.service.ts';
 import { refundableCents as afterTrees } from '../giving/giving.calculator.ts';
@@ -466,6 +467,7 @@ export async function startCheckout(
         shippingCents: chargedShipping,
         pickup: packed.kind === 'pickup',
         currency,
+        livemode: isLive(),
       },
       tx,
     );
@@ -1066,5 +1068,5 @@ export async function ordersForExport(clientId: number): Promise<Order[]> {
 
 /** Shop sales and refunds per month, for the monthly report. */
 export function monthlyShop(year: number, timeZone: string) {
-  return ordersRepository.monthlyShop(year, timeZone);
+  return ordersRepository.monthlyShop(year, timeZone, isLive());
 }

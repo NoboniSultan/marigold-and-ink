@@ -4,7 +4,7 @@
 
 # Marigold & Ink
 
-Marigold & Ink is a full-stack platform for selling handmade art: custom portrait commissions (digital, physical, and mixed-media) and a shop of ready-made pieces. The backend carries the weight. It moves every commission through an explicit state machine with a full audit trail, computes quotes on the server from configurable pricing rules, takes two-stage Stripe payments through webhooks that are safe to receive more than once, and keeps a transparent donation ledger.
+Marigold & Ink is a full-stack platform for selling handmade art: custom portrait commissions (digital, physical, and mixed-media) and a shop of ready-made pieces. The backend carries the weight. It moves every commission through an explicit state machine with a full audit trail, keeps each quote's price and deposit split on the server, takes two-stage Stripe payments through webhooks that are safe to receive more than once, and keeps a transparent donation ledger.
 
 **Giving model:** 25% of the item price of every order is donated to charity. Shipping and tax are excluded from the donation base. Each donation is recorded against the charity that was active when the payment succeeded, and it is adjusted or reversed if the order is refunded.
 
@@ -24,7 +24,7 @@ Marigold & Ink is a full-stack platform for selling handmade art: custom portrai
 | Public gallery API (search, filters, admin CRUD), image pipeline, About content | Built |
 | Website: Home (typewriter, 3D sketchbook), Gallery (grid), About, login, commission form | Built, with **placeholder copy** |
 | Accounts: email sign-up verified by a 6-digit code, "Continue with Google" | Built; email sending and Google need [setup](docs/setup-google-and-email.md) |
-| Stripe deposit and final payments, webhooks, refunds, commission page with "Pay" | Built, **test mode**; needs [setup](docs/setup-stripe.md) |
+| Stripe deposit and final payments, webhooks, refunds, commission page with "Pay" | Built; test mode until [going live](docs/going-live.md) ([setup](docs/setup-stripe.md)) |
 | Account page: details, own commissions, name, password, and email changes, data download, account deletion; forgot-password reset | Built |
 | Giving: 25% of every fully paid commission plants trees through Digital Humani; Giving page with a growing tree; refunds never give back tree money | Built (sandbox); needs [setup](docs/setup-digital-humani.md) |
 | Admin screens: commissions (quote, status, refunds), giving (mark tree invoices paid in batches), monthly report with CSV | Built ([ADR 0015](docs/decisions/0015-admin-screens-and-monthly-report.md)) |
@@ -38,6 +38,7 @@ Marigold & Ink is a full-stack platform for selling handmade art: custom portrai
 | Commission emails: the client hears about their quote, deposit, the work starting, the final payment, being paid, cancellations, and refunds; the owner about new requests, revisions, cancellations, and payments. All site emails go through an outbox in Postgres, retried until they're sent | Built (13) ([ADR 0023](docs/decisions/0023-email-outbox-in-postgres.md)), with the owner's wording |
 | Quote expiry and reminders: quotes are payable for 14 days (the terms), with a reminder 3 days before; an expired quote closes the request; final-payment reminders after 7 and 14 days | Built (13b) ([ADR 0024](docs/decisions/0024-quote-expiry-and-reminders.md)) |
 | Messaging: a thread on each commission between the client and the owner; unread badges; an email for new messages (without their text), sent once until the thread is read; read-only once a request is canceled or refunded | Built (14) ([ADR 0025](docs/decisions/0025-commission-messaging.md)) |
+| Going live: `PAYMENTS_MODE` (test or live) with every key checked against it, other-mode webhooks ignored, payments, orders, and donations marked test or live (reports and tree totals count only the current mode), and quotes at the owner's own price | Built (14c) ([ADR 0027](docs/decisions/0027-going-live.md)); switch with [Going live](docs/going-live.md) after 14d |
 | Customizable shop items: a request for colors or a design at checkout, up to 3 photos per item on the order page (metadata removed, deleted 90 days after delivery), and a "New order" email to the owner; the shop's wording, terms, and privacy sections | Built (14b) ([ADR 0026](docs/decisions/0026-customizable-shop-items.md)) |
 | Slots and waitlist, analytics | Later (see backlog) |
 
@@ -55,7 +56,7 @@ Marigold & Ink is a full-stack platform for selling handmade art: custom portrai
 | Security | helmet, cors allow-list, express-rate-limit, bcrypt, openid-client (Google OIDC) |
 | Logging | pino with a request ID on every line |
 | Cache / queue | Redis (BullMQ later) |
-| Payments | Stripe Checkout and webhooks, test mode |
+| Payments | Stripe Checkout and webhooks (`PAYMENTS_MODE`: test, or live in production) |
 | Tests | Vitest and Supertest against a separate test database |
 | Lint / format | ESLint and Prettier |
 | Frontend | React 19, Vite, React Router, TanStack Query, CSS Modules, Motion, React Three Fiber (TypeScript) |
@@ -254,8 +255,7 @@ Every response carries an `X-Request-Id` header. Send your own (letters, digits,
 | GET | `/api/v1/commissions/:id` | Owner or admin | The commission plus `availableTransitions` for the current user. |
 | POST | `/api/v1/commissions/:id/transitions` | Owner or admin | Change status: `{ toStatus, reason? }`. Rules in [docs/state-machine.md](docs/state-machine.md). |
 | GET | `/api/v1/commissions/:id/events` | Owner or admin | Full status history: who, when, from → to, why. |
-| POST | `/api/v1/commissions/:id/quote` | Admin | Generate a draft quote from the active pricing rules (inquiry only). |
-| PATCH | `/api/v1/commissions/:id/quote` | Admin | Adjust the draft: `{ adjustedAmountCents, adjustmentNote }` (note required). |
+| POST | `/api/v1/commissions/:id/quote` | Admin | Write a draft quote at the owner's price (inquiry only): `{ amountCents, description? }`. Writing again replaces the draft. |
 | POST | `/api/v1/commissions/:id/quote/send` | Admin | Send the draft: stores total, deposit, and balance on the commission and moves it to `quoted`, all in one transaction. |
 | GET | `/api/v1/commissions/:id/quote` | Owner or admin | The current quote. Clients only see it once it has been sent. |
 | POST | `/api/v1/commissions/:id/payments/deposit` | The commission's client | While `quoted`: returns `{ url, expiresAt, reused }`, a Stripe Checkout page for the deposit on the quote. An open page is reused (200); a new one is 201. |
@@ -334,7 +334,7 @@ Images are served from `/media/artworks/...` and `/media/about/...` (paths come 
 
 **Auth model:** server-side sessions stored in Postgres. The browser holds only a signed session ID in an `httpOnly`, `SameSite=Lax` cookie (`Secure` with the `__Host-` prefix in production). Sessions last 7 days from the last request. State-changing requests from an `Origin` outside `CORS_ORIGINS` are rejected as CSRF. Passwords are hashed with bcrypt (cost 12). See [ADR 0004](docs/decisions/0004-server-sessions-in-postgres.md).
 
-**Payments:** deposits and balances are paid on Stripe Checkout (test mode only; live keys are refused). The amount always comes from the stored quote, never from the request, and every Stripe call carries an idempotency key. Each webhook event is handled in one transaction that first records its ID, so a duplicate delivery does nothing, and a failure rolls everything back for Stripe to retry. A paid deposit moves the commission to `deposit_paid`; a paid balance moves it to `ready_to_ship` (physical, mixed media) or `delivered` (digital). A payment that arrives after the commission was cancelled is refunded automatically. A refund that returns everything paid moves the commission to `refunded`; partial refunds, and refunds after the final payment, move money only. See [ADR 0011](docs/decisions/0011-stripe-payments.md) and the [setup guide](docs/setup-stripe.md).
+**Payments:** deposits and balances are paid on Stripe Checkout. `PAYMENTS_MODE` (`test` unless set) decides between test and real money, and every key must match it; live runs in production only ([ADR 0027](docs/decisions/0027-going-live.md), [Going live](docs/going-live.md)). The amount always comes from the stored quote, never from the request, and every Stripe call carries an idempotency key. Each webhook event is handled in one transaction that first records its ID, so a duplicate delivery does nothing, and a failure rolls everything back for Stripe to retry. A paid deposit moves the commission to `deposit_paid`; a paid balance moves it to `ready_to_ship` (physical, mixed media) or `delivered` (digital). A payment that arrives after the commission was cancelled is refunded automatically. A refund that returns everything paid moves the commission to `refunded`; partial refunds, and refunds after the final payment, move money only. See [ADR 0011](docs/decisions/0011-stripe-payments.md) and the [setup guide](docs/setup-stripe.md).
 
 **Accounts:** an account exists only once its owner has entered a code sent to the email (or signed in with Google, which verifies the email), so nobody can open an account with someone else's address. Google sign-in uses the OpenID Connect code flow with PKCE, state, and nonce, checks the ID token's signature and claims, and matches people by Google's permanent ID. Admin accounts can't use Google. See [ADR 0010](docs/decisions/0010-email-verification-and-google-sign-in.md) and the [setup guide](docs/setup-google-and-email.md).
 
@@ -359,7 +359,7 @@ The API runs on [Render](https://render.com), defined in [`render.yaml`](render.
   | `DATABASE_URL`, `CORS_ORIGINS`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Entered in the Render Dashboard when the Blueprint is created; never committed |
   | `PUBLIC_URL`, `PAYMENT_CURRENCY` | Fixed in `render.yaml` (the site's address, where Google and Stripe return visitors; the shop currency, `usd`) |
   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `EMAIL_TRANSPORT`, `RESEND_API_KEY`, `EMAIL_FROM` | Optional, added in the Render Dashboard; each feature stays off until set. See the [setup guide](docs/setup-google-and-email.md) |
-  | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional, test-mode values added in the Render Dashboard; payments stay off until both are set. See the [Stripe guide](docs/setup-stripe.md) |
+  | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `PAYMENTS_MODE` | Optional, added in the Render Dashboard; payments stay off until both secrets are set, and the keys must match `PAYMENTS_MODE` (`test` unless set). See the [Stripe guide](docs/setup-stripe.md) and [Going live](docs/going-live.md) |
 
 - **Database connection:** use Neon's **direct** connection string (connection pooling off, so the host has no `-pooler`), with `sslmode=verify-full`. The migration tool takes a lock that Neon's pooled connections can't hold. TLS verifies Neon's certificate, and `channel_binding=require` is honored (see `server/src/db/connection.js`).
 - **Free plan limits:** the API sleeps after 15 minutes idle, so the first request then takes a while. The Neon database sleeps after 5 minutes idle (it wakes in under a second), is limited to 1 GB, and keeps only 6 hours of restore history. Move to plans with real backups before real customers use the site.
@@ -399,6 +399,8 @@ Architecture Decision Records live in [docs/decisions/](docs/decisions/):
 - [0023: Emails through an outbox in Postgres](docs/decisions/0023-email-outbox-in-postgres.md)
 - [0024: Quote expiry and reminders](docs/decisions/0024-quote-expiry-and-reminders.md)
 - [0025: Commission messaging](docs/decisions/0025-commission-messaging.md)
+- [0026: Customizable shop items](docs/decisions/0026-customizable-shop-items.md)
+- [0027: Going live: test and real money, and quotes at the owner's price](docs/decisions/0027-going-live.md)
 
 ## Roadmap
 

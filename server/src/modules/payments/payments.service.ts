@@ -23,6 +23,7 @@ import {
 } from '../../errors/index.js';
 import { assertCanAccessOwnedResource } from '../../lib/authorization.js';
 import { logger } from '../../lib/logger.js';
+import { isLive } from '../../lib/paymentMode.ts';
 import {
   PaymentGatewayError,
   type IncomingPaymentType,
@@ -163,7 +164,7 @@ export async function startCheckout(
     }
 
     const payment = await paymentsRepository.insertIncoming(
-      { commissionId, type, amountCents, shippingCents, currency },
+      { commissionId, type, amountCents, shippingCents, currency, livemode: isLive() },
       tx,
     );
     const returnTo = `${config.publicUrl}/commissions/${commissionId}`;
@@ -407,5 +408,5 @@ export async function moneySummary(commissionId: number) {
 }
 
 export function monthlyPayments(year: number, timeZone: string) {
-  return paymentsRepository.monthlyPayments(year, timeZone);
+  return paymentsRepository.monthlyPayments(year, timeZone, isLive());
 }

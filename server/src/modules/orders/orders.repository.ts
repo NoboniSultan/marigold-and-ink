@@ -112,20 +112,23 @@ export async function insertOrder(
     shippingCents = 0,
     pickup = false,
     currency,
+    livemode,
   }: {
     clientId: number;
     subtotalCents: number;
     shippingCents?: number;
     pickup?: boolean;
     currency: string;
+    /** Real money (ADR 0027). */
+    livemode: boolean;
   },
   client: Db = pool,
 ): Promise<OrderRecord> {
   const { rows } = await client.query(
-    `INSERT INTO orders (client_id, subtotal_cents, shipping_cents, pickup, currency)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO orders (client_id, subtotal_cents, shipping_cents, pickup, currency, livemode)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING ${ORDER_COLUMNS}`,
-    [clientId, subtotalCents, shippingCents, pickup, currency],
+    [clientId, subtotalCents, shippingCents, pickup, currency, livemode],
   );
   return toOrder(rows[0]);
 }
@@ -422,6 +425,7 @@ export async function refundsFor(
 export async function monthlyShop(
   year: number,
   timeZone: string,
+  livemode: boolean,
   client: Db = pool,
 ): Promise<{ month: string; salesCents: number; shippingCents: number; refundsCents: number }[]> {
   const { rows } = await client.query(
@@ -432,11 +436,12 @@ export async function monthlyShop(
      sales AS (
        SELECT (paid_at AT TIME ZONE $2)::date AS day, subtotal_cents + shipping_cents AS cents,
               shipping_cents AS shipping
-         FROM orders WHERE paid_at IS NOT NULL
+         FROM orders WHERE paid_at IS NOT NULL AND livemode = $3
      ),
      refunds AS (
-       SELECT (created_at AT TIME ZONE $2)::date AS day, amount_cents AS cents
-         FROM order_refunds WHERE status = 'succeeded'
+       SELECT (r.created_at AT TIME ZONE $2)::date AS day, r.amount_cents AS cents
+         FROM order_refunds r JOIN orders o ON o.id = r.order_id
+        WHERE r.status = 'succeeded' AND o.livemode = $3
      )
      SELECT to_char(months.starts, 'YYYY-MM') AS month,
        coalesce((SELECT sum(cents) FROM sales
@@ -446,7 +451,7 @@ export async function monthlyShop(
        coalesce((SELECT sum(cents) FROM refunds
                   WHERE day >= months.starts AND day < months.ends), 0)::int AS refunds_cents
        FROM months ORDER BY months.starts`,
-    [year, timeZone],
+    [year, timeZone, livemode],
   );
   return rows.map((row) => ({
     month: row.month as string,

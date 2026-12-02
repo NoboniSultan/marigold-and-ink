@@ -28,11 +28,11 @@ Still optional: a line telling customers how many trees their order planted (in 
 
 - [ ] Stripe Dashboard → Settings → Payment methods → Link: turn off **Bank** and **Klarna** (delayed payments aren't handled; see the backlog).
 - [ ] **Sales tax:** the terms say checkout doesn't collect it. Decide how to handle it with a professional before real sales.
-- [ ] Stripe stays in **test mode**, so an open shop takes only test cards. Real sales need live Stripe, and with it live Shippo and Digital Humani production (all refused by the config today). The owner chose to go live before opening (2026-11-30): that's the next milestone.
+- [ ] **Real money:** follow [Going live](going-live.md) (milestone 14c built the switch; Stripe Tax is 14d). The shop opens after a real test purchase.
 
 ## 4. Shipping and giving
 
-- [ ] Rotate `SHIPPO_WEBHOOK_TOKEN`. The old one was shown in a terminal; update it in Render and in Shippo's webhook link.
+- [x] Rotate `SHIPPO_WEBHOOK_TOKEN` (done by the owner, 2026-11-30).
 - [ ] Confirm `PACKAGING_FEE_CENTS` and `DONATION_PERCENT` in Render. Both are your values; the current ones are placeholders.
 
 ## 5. Turn it on
