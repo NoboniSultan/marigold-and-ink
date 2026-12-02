@@ -3,6 +3,23 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with one entry per milestone.
 
+## [0.23.0] - 2026-12-01 (Milestone 14d: sales tax)
+
+### Added
+
+- **Sales tax through Stripe Tax** ([ADR 0028](docs/decisions/0028-sales-tax-with-stripe-tax.md)), switched on with `STRIPE_TAX=on`:
+  - Tax is added on top at Stripe's payment page, for commission deposits and balances and for shop orders. Items use Stripe's preset tax code, or `STRIPE_TAX_CODE_DIGITAL` / `STRIPE_TAX_CODE_SHOP`; shipping uses Stripe's shipping code.
+  - Shipped orders and physical commissions' balances are taxed where they go. The delivery address goes to the client's Stripe customer record (new `stripe_customers` table, one per account and mode), which is deleted with the account.
+  - Every amount stays before tax, with the tax beside it (`tax_cents` on payments, orders, and order refunds).
+  - Refunds give back their share of the tax: in proportion, and the last refund returns the rest. Dashboard refunds are split the same way (`taxShareCents`, `splitRefundCents`, 100% covered).
+  - Pages and emails show the tax: order pages, the confirmation email, the commission's payments, and a note under the pay buttons. The monthly report and CSV have "Sales tax collected" and "Sales tax refunded" columns.
+- Stripe Tax setup in the Stripe guide (section 7), and a tax step in Going live.
+
+### Changed
+
+- Terms 4C: sales tax is calculated by Stripe and added at checkout, and refunded with the refunded amount. Section 6: the tree share is calculated before tax.
+- Privacy policy 1D and section 5: Stripe receives the billing address and, for shipped orders, the name and shipping address, for sales tax. The Stripe customer record is deleted with the account.
+
 ## [0.22.0] - 2026-11-30 (Milestone 14c: going live)
 
 ### Added

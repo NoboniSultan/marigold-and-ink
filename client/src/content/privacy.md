@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Effective Date:** November 23, 2026  
-**Last Updated:** November 30, 2026
+**Last Updated:** December 1, 2026
 
 At **Marigold & Ink** ("we," "our," or "us"), we believe that creating art is a personal experience, and respecting your privacy is part of that experience.
 
@@ -68,6 +68,8 @@ To initiate a payment, we send Stripe the information necessary to process the t
 - A payment description, such as "Deposit for commission #12."
 - Internal payment and commission reference numbers.
 - For shop orders, each item's name and option, and the shipping charge. Requests for colors or a design are not sent to Stripe.
+
+**Sales tax.** Stripe calculates sales tax from your address. Its payment page may ask for your billing address for this. For an order that is shipped, we also send Stripe your name and shipping address, which Stripe keeps on a customer record linked to your account, so the tax is based on where your order goes. We keep the amount of sales tax on each payment, and the Stripe customer record's reference.
 
 We retain payment-related records in our database, including:
 
@@ -202,7 +204,7 @@ Neon stores the account, commission, and payment-related information described i
 
 We use Stripe to process deposits, payments, and refunds.
 
-Stripe receives the information necessary to process transactions, including your email address, payment amount, currency, and card details that you enter directly on Stripe's hosted Checkout page.
+Stripe receives the information necessary to process transactions, including your email address, payment amount, currency, and card details that you enter directly on Stripe's hosted Checkout page. To calculate sales tax, Stripe also receives your billing address (if its page asks for it) and, for shipped orders, your name and shipping address (see Section 1D).
 
 Your card information is not stored in our database.
 
@@ -298,6 +300,7 @@ The following information is removed:
 - Your commission notes.
 - The messages about your commissions, from you and from us.
 - Your requests for colors or a design on shop orders, and the photos you added to them.
+- Your customer record at Stripe (with your name and shipping address), which we ask Stripe to delete.
 
 Your existing commission, shop order, and payment records remain in our database for business and financial recordkeeping purposes. These records are associated with a generic "Deleted user" label instead of your original account identity.
 

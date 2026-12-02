@@ -2,7 +2,7 @@
 
 How to switch the site from test money to real money ([ADR 0027](decisions/0027-going-live.md)). Work through it top to bottom. The switch itself (part 3) is one change in Render. The shop opens only after a real purchase has gone through (part 5).
 
-**Before you start:** Stripe Tax (milestone 14d) and every item in [the shop opening checklist](shop-opening-checklist.md) should be done.
+**Before you start:** Stripe Tax set up and switched on in test mode ([setup guide, section 7](setup-stripe.md#7-sales-tax-stripe-tax-milestone-14d)), and every item in [the shop opening checklist](shop-opening-checklist.md) done.
 
 ## 1. Your accounts
 
@@ -20,7 +20,7 @@ How to switch the site from test money to real money ([ADR 0027](decisions/0027-
   - copy the live API token (`shippo_live_…`);
   - make sure the tracking webhook (with your `SHIPPO_WEBHOOK_TOKEN`) also covers live shipments.
 - [ ] **Digital Humani:** production access approved. Copy the production API key and enterprise ID (they may differ from the sandbox ones). Real trees are invoiced to you.
-- [ ] **Sales tax:** your tax professional's advice, and your registrations entered in Stripe Tax (14d).
+- [ ] **Sales tax:** in Stripe's **live** mode, set up Tax and add your New York registration ([setup guide, section 7](setup-stripe.md#7-sales-tax-stripe-tax-milestone-14d)). `STRIPE_TAX=on` stays set in Render.
 
 ## 2. Your business values (Render → the API service → Environment)
 

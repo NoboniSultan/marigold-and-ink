@@ -104,6 +104,18 @@ Until both secrets are set, payments stay off: the site says "Online payment ope
 
 For real money, see [Going live](going-live.md): `PAYMENTS_MODE=live` with the live key and a live-mode webhook endpoint (ADR 0027).
 
+## 7. Sales tax (Stripe Tax, milestone 14d)
+
+Stripe Tax adds sales tax on its payment page, from the customer's address, where you have a registration ([ADR 0028](decisions/0028-sales-tax-with-stripe-tax.md)). Test mode and live mode have separate Tax settings: set up both.
+
+1. Stripe Dashboard → **Tax** → set it up:
+   - your business (origin) address;
+   - the **preset product tax code** your tax professional recommends (it applies to items without their own code);
+   - "Include tax in prices": **Exclusive** (the site sends tax on top anyway).
+2. Tax → **Registrations** → add **New York** (and any other state where you register later). Stripe only charges tax where you're registered; elsewhere it's $0.
+3. Render → Environment: set `STRIPE_TAX` to `on`. Optional, if your professional says they differ: `STRIPE_TAX_CODE_DIGITAL` (digital commissions) and `STRIPE_TAX_CODE_SHOP` (shop items), each a code like `txcd_99999999`.
+4. Try it in test mode: a test deposit with a New York billing address shows the tax on Stripe's page, and the commission page shows it under Payments.
+
 ## How it works
 
 See [ADR 0011](decisions/0011-stripe-payments.md) for the design: amounts come from the stored quote, every Stripe call has an idempotency key, each webhook is handled once in a single transaction, and a payment that arrives for a cancelled commission is refunded automatically.

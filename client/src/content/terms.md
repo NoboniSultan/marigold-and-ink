@@ -1,7 +1,7 @@
 # Terms of Service
 
 **Effective Date:** November 24, 2026  
-**Last Updated:** November 30, 2026
+**Last Updated:** December 1, 2026
 
 Welcome to **Marigold & Ink**!
 
@@ -143,11 +143,11 @@ Marigold & Ink does not directly collect or store your credit or debit card info
 
 ### C. Taxes
 
-Prices are quoted in USD.
+Prices are listed and quoted in USD, before sales tax.
 
-Applicable sales taxes or other legally required taxes may be added to your order where required by law.
+Where we are required to collect sales tax, it is calculated by our payment provider, Stripe, from your address and added on the payment page. You will see the amount before you pay.
 
-Our current checkout system does not automatically calculate or collect sales tax. Where tax applies, we will communicate the applicable amount and payment arrangements before confirming the order.
+When a payment or order is refunded, in full or in part, the sales tax on the refunded amount is refunded with it.
 
 ### D. Shipping Costs
 
@@ -238,6 +238,7 @@ Here's how our giving commitment works:
 - A commission must be fully paid, and a shop order delivered, before its tree-planting contribution is submitted.
 - We calculate the contribution based on 25% of the commission's full price.
 - The contribution is used to request trees through Digital Humani's reforestation platform.
+- Contributions are calculated on prices before sales tax.
 - Tree quantities are rounded up to the next whole tree.
 - Contributions are associated with commission or order references rather than customers' personal information.
 
