@@ -332,7 +332,7 @@ Images are served from `/media/artworks/...` and `/media/about/...` (paths come 
 
 **Pricing:** the owner writes each commission's price on the admin page (`POST /commissions/:id/quote`, [ADR 0027](docs/decisions/0027-going-live.md)); the seeded `pricing_rules` only list the request form's options. The deposit is `DEPOSIT_PERCENT` of the total (50%, confirmed by the owner), rounded half up to the cent; the balance is the exact remainder.
 
-> ⚠️ `COMMISSION_REVISION_LIMIT=2` is still a placeholder until the owner confirms it.
+Two revisions are included in a commission (`COMMISSION_REVISION_LIMIT=2`), and every shipment adds a $4 packaging fee (`PACKAGING_FEE_CENTS=400`), both confirmed by the owner.
 
 **Auth model:** server-side sessions stored in Postgres. The browser holds only a signed session ID in an `httpOnly`, `SameSite=Lax` cookie (`Secure` with the `__Host-` prefix in production). Sessions last 7 days from the last request. State-changing requests from an `Origin` outside `CORS_ORIGINS` are rejected as CSRF. Passwords are hashed with bcrypt (cost 12). See [ADR 0004](docs/decisions/0004-server-sessions-in-postgres.md).
 
